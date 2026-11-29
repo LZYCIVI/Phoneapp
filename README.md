@@ -41,3 +41,16 @@ gradle :app:assembleRelease
 ```
 
 签名用的是仓库根目录的 `keystore.jks`（口令都在 `app/build.gradle` 里）。这是自用签名，不适合上架，但能保证以后的新版本可以覆盖安装。
+
+## 被清后台、重启之后
+
+- **重启**：无障碍由系统自动重新绑定，不用管。
+- **清理后台**：ColorOS 可能把服务和开关一起关掉。天境每 10 分钟自检一次，如果发现无障碍没了，会自己写回去。
+  这需要一条授权命令（电脑 adb，或手机上的 Shizuku 终端）：
+
+  ```
+  adb shell pm grant com.tianjing.lock android.permission.WRITE_SECURE_SETTINGS
+  ```
+
+  没有这条授权也能用，只是它只能发通知提醒你，不能自动恢复。
+- **最近任务里长按天境卡片 → 锁定**：锁定过的卡片，一键清理不会动它，这是最省事的办法。

@@ -27,6 +27,12 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        HealReceiver.schedule(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+        }
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
         sv.setBackgroundColor(Ui.BG);
@@ -54,6 +60,7 @@ public class MainActivity extends BaseActivity {
         box.addView(rulesCard(st));
         box.addView(focusCard());
         box.addView(settingsCard(st));
+        box.addView(tipsCard());
         box.addView(statCard(st));
         box.addView(diagCard(now, st));
     }
@@ -378,6 +385,27 @@ public class MainActivity extends BaseActivity {
         return c;
     }
 
+    // ---------------- 说明 ----------------
+
+    private View tipsCard() {
+        LinearLayout c = card();
+        c.addView(cardTitle("别让它被清掉"));
+
+        String[] lines = {
+                "最近任务里长按天境卡片 → 锁定。锁定过的卡片，一键清理不会动它。",
+                "设置 → 电池 → 更多 → 应用速冻 → 关掉天境。",
+                "设置 → 应用 → 自启动管理 → 打开天境。",
+        };
+        for (String s : lines) {
+            TextView t = Ui.text(this, s, 12, Ui.INK2, false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dp(this, 8);
+            t.setLayoutParams(lp);
+            c.addView(t);
+        }
+        return c;
+    }
+
     // ---------------- 统计 ----------------
 
     private View statCard(Store st) {
@@ -429,7 +457,8 @@ public class MainActivity extends BaseActivity {
                 ? LockService.inst.peekFg() : "—");
         kv(c, "当前时段", s == null ? "无" : s.name);
         kv(c, "规则数", String.valueOf(st.rules().size()));
-        kv(c, "版本", "0.2");
+        kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权，被关掉会自动恢复" : "未授权，只能发通知提醒");
+        kv(c, "版本", "0.3");
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
@@ -461,6 +490,8 @@ public class MainActivity extends BaseActivity {
                 label = "服务被关闭";
             } else if (type.equals("TIME")) {
                 label = "系统时间被改";
+            } else if (type.equals("HEAL")) {
+                label = "自动恢复无障碍";
             }
             sb.append(f.format(new Date(o.optLong("t")))).append("   ").append(label).append('\n');
         }

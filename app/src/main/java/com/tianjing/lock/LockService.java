@@ -85,6 +85,8 @@ public class LockService extends AccessibilityService {
         inst = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         always = AppList.alwaysAllow(this);
+        HealReceiver.schedule(this);
+        HealReceiver.cancelNote(this);
         checkGap();
         h.removeCallbacks(tick);
         h.post(tick);
