@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">天境</string>
+    <string name="service_label">天境 · 锁定服务</string>
+    <string name="acc_desc">在设定的时段内，只允许打开你指定的 app。天境需要读取当前前台应用的包名，用来判断是否拦截。</string>
+</resources>

@@ -1,0 +1,287 @@
+package com.tianjing.lock;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.graphics.PixelFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import java.util.Set;
+
+public class LockService extends AccessibilityService {
+
+    public static LockService inst;
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private WindowManager wm;
+    private LockOverlay overlay;
+    private Schedule cur;
+    private String fg;
+    private Set<String> always;
+    private long prevWall;
+    private long prevEl;
+    private long lastHb;
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            try {
+                step();
+            } catch (Throwable ignored) {
+            }
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    private final LockOverlay.Callback cb = new LockOverlay.Callback() {
+        @Override
+        public void onRequest() {
+            Store.get(LockService.this).setReqAt(System.currentTimeMillis());
+        }
+
+        @Override
+        public void onCancel() {
+            Store.get(LockService.this).setReqAt(0);
+        }
+
+        @Override
+        public void onConfirm() {
+            Store st = Store.get(LockService.this);
+            long now = System.currentTimeMillis();
+            long end = cur != null ? cur.endAt : now;
+            st.setUnlockUntil(end);
+            st.setReqAt(0);
+            st.addLog("EARLY", Math.max(0, end - now));
+            hide();
+        }
+
+        @Override
+        public void onLaunch(String pkg) {
+            try {
+                Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i != null) {
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    fg = pkg;
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                step();
+            } catch (Throwable ignored) {
+            }
+        }
+    };
+
+    @Override
+    public void onServiceConnected() {
+        super.onServiceConnected();
+        inst = this;
+        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        always = AppList.alwaysAllow(this);
+        checkGap();
+        h.removeCallbacks(tick);
+        h.post(tick);
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (e == null) {
+            return;
+        }
+        if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            CharSequence p = e.getPackageName();
+            if (p != null && p.length() > 0) {
+                fg = p.toString();
+            }
+            try {
+                step();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
+    public void onInterrupt() {
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        Store st = Store.get(this);
+        long now = System.currentTimeMillis();
+        Schedule s = Schedule.current(this, now);
+        if (s != null && st.unlockUntil() < now) {
+            st.addLog("OFF", 0);
+        }
+        st.setHeartbeat(0);
+        h.removeCallbacks(tick);
+        hide();
+        inst = null;
+        return super.onUnbind(intent);
+    }
+
+    @Override
+    public void onDestroy() {
+        h.removeCallbacks(tick);
+        hide();
+        inst = null;
+        super.onDestroy();
+    }
+
+    /** 服务被强停后重新启动时，补记一次中断。 */
+    private void checkGap() {
+        Store st = Store.get(this);
+        long prev = st.heartbeat();
+        long now = System.currentTimeMillis();
+        if (prev > 0 && now - prev > 120000) {
+            if (Schedule.current(this, prev) != null || Schedule.current(this, now) != null) {
+                st.addLog("GAP", now - prev);
+            }
+        }
+        st.setHeartbeat(now);
+        lastHb = now;
+    }
+
+    private void step() {
+        long now = System.currentTimeMillis();
+        long el = SystemClock.elapsedRealtime();
+        Store st = Store.get(this);
+        if (prevWall > 0 && Math.abs((now - prevWall) - (el - prevEl)) > 60000) {
+            st.addLog("TIME", 0);
+        }
+        prevWall = now;
+        prevEl = el;
+        if (now - lastHb > 30000) {
+            st.setHeartbeat(now);
+            lastHb = now;
+        }
+        if (!st.master()) {
+            cur = null;
+            hide();
+            return;
+        }
+        Schedule s = Schedule.current(this, now);
+        if (s == null || st.unlockUntil() >= now) {
+            cur = null;
+            if (st.reqAt() > 0) {
+                st.setReqAt(0);
+            }
+            hide();
+            return;
+        }
+        cur = s;
+        String p = foreground();
+        if (p == null) {
+            return;
+        }
+        if (allowed(p, s)) {
+            hide();
+            return;
+        }
+        show(s);
+        if (overlay != null) {
+            overlay.refresh(now);
+        }
+    }
+
+    private String foreground() {
+        try {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) {
+                CharSequence cs = r.getPackageName();
+                String s = cs == null ? null : cs.toString();
+                if (s != null && s.length() > 0 && !s.equals(getPackageName())) {
+                    fg = s;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return fg;
+    }
+
+    private boolean allowed(String p, Schedule s) {
+        if (p == null || p.length() == 0) {
+            return true;
+        }
+        if (always == null) {
+            always = AppList.alwaysAllow(this);
+        }
+        if (always.contains(p)) {
+            return true;
+        }
+        for (String a : s.apps) {
+            if (a.equals(p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void show(Schedule s) {
+        if (overlay != null) {
+            overlay.setSchedule(s);
+            return;
+        }
+        if (wm == null) {
+            wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        }
+        Store.get(this).addLog("BLOCK", 0);
+        LockOverlay o = new LockOverlay(this, cb);
+        o.setSchedule(s);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        try {
+            wm.addView(o, lp);
+            overlay = o;
+        } catch (Throwable t) {
+            overlay = null;
+        }
+    }
+
+    private void hide() {
+        if (overlay == null) {
+            return;
+        }
+        try {
+            if (wm != null) {
+                wm.removeView(overlay);
+            }
+        } catch (Throwable ignored) {
+        }
+        overlay = null;
+    }
+
+    /** 本次提前解除需要等待多久（含加价）。 */
+    public long delayMs() {
+        Store st = Store.get(this);
+        int base = Math.max(1, st.delayMin());
+        if (st.escalate()) {
+            int n = Math.min(st.earlyCount7d(), 4);
+            base = base * (1 << n);
+            int cap = Math.max(st.delayMin(), st.penaltyMax());
+            if (base > cap) {
+                base = cap;
+            }
+        }
+        return base * 60000L;
+    }
+
+    public String peekFg() {
+        return fg;
+    }
+
+    public Schedule peekSchedule() {
+        return cur;
+    }
+}
