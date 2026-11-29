@@ -1,9 +1,7 @@
 package com.tianjing.lock;
 
-import android.content.Context;
-import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -30,13 +28,11 @@ public class LockOverlay extends LinearLayout {
     private final Callback cb;
     private final TextView nameText;
     private final TextView remainText;
-    private final TextView hintText;
     private final TextView infoText;
     private final TextView reqBtn;
     private final TextView confirmBtn;
     private final TextView cancelBtn;
     private final LinearLayout grid;
-    private final ScrollView scroll;
 
     private Schedule sch;
     private String sig = "";
@@ -46,82 +42,100 @@ public class LockOverlay extends LinearLayout {
         this.svc = s;
         this.cb = cb;
         setOrientation(VERTICAL);
-        setBackgroundColor(0xF212141A);
-        int p = Ui.dp(s, 22);
-        setPadding(p, Ui.dp(s, 56), p, Ui.dp(s, 26));
+        setBackground(Ui.gradient(0xFF12161F, 0xFF1D2432, 0));
+        int p = Ui.dp(s, 24);
+        setPadding(p, Ui.dp(s, 54), p, Ui.dp(s, 28));
 
-        TextView kicker = Ui.text(s, "锁定中", 13, 0xFF8C93A8, false);
-        addView(kicker, wrap());
+        LinearLayout top = Ui.row(s);
+        View d = new View(s);
+        d.setBackground(Ui.oval(0xFFFF6B5E));
+        d.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(s, 7), Ui.dp(s, 7)));
+        top.addView(d);
+        TextView tag = Ui.text(s, "锁定中", 12, 0xFF8C95AC, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.leftMargin = Ui.dp(s, 7);
+        tag.setLayoutParams(tlp);
+        top.addView(tag);
+        top.addView(new View(s), new LinearLayout.LayoutParams(0, 1, 1f));
+        top.addView(Ui.text(s, "天境", 12, 0xFF5C6478, true));
+        addView(top);
 
-        nameText = Ui.text(s, "", 22, 0xFFFFFFFF, true);
-        LinearLayout.LayoutParams nlp = wrap();
-        nlp.topMargin = Ui.dp(s, 6);
+        nameText = Ui.text(s, "", 19, 0xFFFFFFFF, true);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+        nlp.topMargin = Ui.dp(s, 12);
         addView(nameText, nlp);
 
-        remainText = Ui.text(s, "", 44, 0xFFFFFFFF, true);
-        LinearLayout.LayoutParams rlp = wrap();
-        rlp.topMargin = Ui.dp(s, 18);
+        TextView left = Ui.text(s, "还剩", 12, 0xFF7E879D, false);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
+        llp.topMargin = Ui.dp(s, 28);
+        addView(left, llp);
+
+        remainText = Ui.text(s, "", 52, 0xFFFFFFFF, true);
+        remainText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        remainText.setLetterSpacing(-0.03f);
+        remainText.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = Ui.dp(s, 2);
         addView(remainText, rlp);
 
-        hintText = Ui.text(s, "现在只能打开下面这些", 13, 0xFF8C93A8, false);
-        LinearLayout.LayoutParams hlp = wrap();
-        hlp.topMargin = Ui.dp(s, 8);
-        addView(hintText, hlp);
+        View line = new View(s);
+        line.setBackgroundColor(0xFF262D3D);
+        LinearLayout.LayoutParams lnp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(s, 0.8f)));
+        lnp.topMargin = Ui.dp(s, 24);
+        addView(line, lnp);
+
+        TextView cap = Ui.text(s, "现在可以用", 12, 0xFF7E879D, false);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        clp.topMargin = Ui.dp(s, 18);
+        addView(cap, clp);
 
         grid = Ui.col(s);
-        scroll = new ScrollView(s);
+        ScrollView scroll = new ScrollView(s);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
         scroll.addView(grid);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        slp.topMargin = Ui.dp(s, 18);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        slp.topMargin = Ui.dp(s, 14);
         addView(scroll, slp);
 
-        infoText = Ui.text(s, "", 13, 0xFFFFD166, false);
-        LinearLayout.LayoutParams ilp = wrap();
-        ilp.topMargin = Ui.dp(s, 12);
+        infoText = Ui.text(s, "", 12, 0xFFFFC65C, false);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, -2);
+        ilp.topMargin = Ui.dp(s, 10);
         addView(infoText, ilp);
 
-        int bp = Ui.dp(s, 14);
-        confirmBtn = Ui.text(s, "确认解除", 16, 0xFFFFFFFF, true);
-        confirmBtn.setGravity(Gravity.CENTER);
-        confirmBtn.setPadding(bp, bp, bp, bp);
-        confirmBtn.setBackground(Ui.round(0xFF2F6BFF, Ui.dp(s, 12)));
-        confirmBtn.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                cb.onConfirm();
-            }
-        });
-        addView(confirmBtn, wrap());
+        confirmBtn = pill(s, "确认解除", true);
+        confirmBtn.setOnClickListener(v -> cb.onConfirm());
+        addView(confirmBtn, bottomLp(s, 4));
 
-        cancelBtn = Ui.text(s, "取消申请", 14, 0xFF9AA1B4, false);
-        cancelBtn.setGravity(Gravity.CENTER);
-        cancelBtn.setPadding(bp, Ui.dp(s, 12), bp, Ui.dp(s, 12));
-        cancelBtn.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                cb.onCancel();
-            }
-        });
-        addView(cancelBtn, wrap());
+        cancelBtn = pill(s, "取消申请", false);
+        cancelBtn.setTextColor(0xFF9AA3B8);
+        cancelBtn.setOnClickListener(v -> cb.onCancel());
+        addView(cancelBtn, bottomLp(s, 4));
 
-        reqBtn = Ui.text(s, "申请提前解除", 13, 0xFF6B7286, false);
-        reqBtn.setGravity(Gravity.CENTER);
-        reqBtn.setPadding(bp, Ui.dp(s, 12), bp, Ui.dp(s, 12));
-        reqBtn.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                cb.onRequest();
-            }
-        });
-        addView(reqBtn, wrap());
+        reqBtn = pill(s, "申请提前解除", false);
+        reqBtn.setTextColor(0xFF7C8598);
+        reqBtn.setTextSize(13);
+        reqBtn.setOnClickListener(v -> cb.onRequest());
+        addView(reqBtn, bottomLp(s, 6));
     }
 
-    private LinearLayout.LayoutParams wrap() {
-        return new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
+    private LinearLayout.LayoutParams bottomLp(android.content.Context c, int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(c, top);
+        return lp;
+    }
+
+    private TextView pill(android.content.Context c, String text, boolean filled) {
+        TextView t = Ui.text(c, text, 15, filled ? 0xFFFFFFFF : 0xFFB8C0D2, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, Ui.dp(c, 14), 0, Ui.dp(c, 14));
+        if (filled) {
+            t.setBackground(Ui.round(Ui.BLUE, Ui.dp(c, 14)));
+            Ui.touch(t, 0x40FFFFFF);
+        } else {
+            t.setBackground(Ui.round(0x00000000, Ui.dp(c, 14)));
+        }
+        return t;
     }
 
     public void setSchedule(Schedule s) {
@@ -144,63 +158,56 @@ public class LockOverlay extends LinearLayout {
     private void buildGrid(List<String> apps) {
         grid.removeAllViews();
         if (apps.isEmpty()) {
-            TextView t = Ui.text(getContext(), "没有放行任何 app", 14, 0xFF8C93A8, false);
-            grid.addView(t);
+            grid.addView(Ui.text(getContext(), "没有放行任何 app，除了电话短信和设置", 13, 0xFF7E879D, false));
             return;
         }
         LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
             if (i % 4 == 0) {
                 row = Ui.row(getContext());
-                LinearLayout.LayoutParams rlp = wrap();
-                rlp.bottomMargin = Ui.dp(getContext(), 14);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+                rlp.bottomMargin = Ui.dp(getContext(), 16);
                 grid.addView(row, rlp);
             }
             row.addView(cell(apps.get(i)));
         }
         if (row != null) {
             while (row.getChildCount() < 4) {
-                View filler = new View(getContext());
-                LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(0, 1, 1f);
-                row.addView(filler, flp);
+                row.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f));
             }
         }
     }
 
     private View cell(final String pkg) {
-        Context c = getContext();
+        final android.content.Context c = getContext();
         LinearLayout box = Ui.col(c);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        box.setLayoutParams(blp);
+        box.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+
+        LinearLayout holder = Ui.col(c);
+        holder.setGravity(Gravity.CENTER);
+        holder.setBackground(Ui.round(0xFF212837, Ui.dp(c, 16)));
+        holder.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 52), Ui.dp(c, 52)));
 
         ImageView iv = new ImageView(c);
-        Drawable d = AppList.icon(c, pkg);
-        if (d != null) {
-            iv.setImageDrawable(d);
+        Drawable dr = AppList.icon(c, pkg);
+        if (dr != null) {
+            iv.setImageDrawable(dr);
         } else {
-            iv.setBackground(Ui.round(0xFF2A2E3C, Ui.dp(c, 10)));
+            iv.setBackground(Ui.round(0xFF2C3446, Ui.dp(c, 10)));
         }
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(c, 40), Ui.dp(c, 40));
-        iv.setLayoutParams(ilp);
-        box.addView(iv);
+        holder.addView(iv, new LinearLayout.LayoutParams(Ui.dp(c, 30), Ui.dp(c, 30)));
+        box.addView(holder);
 
-        TextView t = Ui.text(c, AppList.label(c, pkg), 10, 0xFFB9BFCE, false);
+        TextView t = Ui.text(c, AppList.label(c, pkg), 10, 0xFFA9B2C8, false);
         t.setGravity(Gravity.CENTER);
         t.setMaxLines(1);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.topMargin = Ui.dp(c, 6);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = Ui.dp(c, 7);
         box.addView(t, tlp);
 
-        box.setOnClickListener(new OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                cb.onLaunch(pkg);
-            }
-        });
+        box.setOnClickListener(v -> cb.onLaunch(pkg));
         return box;
     }
 
@@ -213,7 +220,6 @@ public class LockOverlay extends LinearLayout {
             left = 0;
         }
         remainText.setText(Ui.dur(left));
-        hintText.setText("现在只能打开下面这些");
 
         long req = Store.get(getContext()).reqAt();
         if (req <= 0) {
@@ -225,16 +231,15 @@ public class LockOverlay extends LinearLayout {
         }
         long need = svc.delayMs();
         long waited = now - req;
+        infoText.setVisibility(View.VISIBLE);
         if (waited >= need) {
-            infoText.setVisibility(View.VISIBLE);
-            infoText.setText("可以解除了。剩余 " + Ui.dur(left) + " 的锁定会被跳过，并记一次违约。");
+            infoText.setText("可以解除了，剩下 " + Ui.dur(left) + " 会跳过，记一次违约");
             confirmBtn.setVisibility(View.VISIBLE);
             cancelBtn.setVisibility(View.VISIBLE);
             cancelBtn.setText("算了，继续锁着");
             reqBtn.setVisibility(View.GONE);
         } else {
-            infoText.setVisibility(View.VISIBLE);
-            infoText.setText("还要等 " + Ui.dur(need - waited) + " 才能解除。想反悔就现在取消。");
+            infoText.setText("还要等 " + Ui.dur(need - waited) + " 才能解除");
             confirmBtn.setVisibility(View.GONE);
             cancelBtn.setVisibility(View.VISIBLE);
             cancelBtn.setText("取消申请");

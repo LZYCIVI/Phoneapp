@@ -129,7 +129,7 @@ public class FocusActivity extends BaseActivity {
         for (int i = 0; i < opts.length; i++) {
             boolean on = opts[i] == minutes;
             chips[i].setTextColor(on ? 0xFFFFFFFF : 0xFF6B7286);
-            chips[i].setBackground(on ? Ui.round(0xFF2F6BFF, Ui.dp(this, 9))
+            chips[i].setBackground(on ? Ui.round(0xFF4C6FFF, Ui.dp(this, 9))
                     : Ui.round(0xFFEBEDF3, Ui.dp(this, 9)));
         }
     }

@@ -147,7 +147,7 @@ public class RuleEditActivity extends BaseActivity {
         for (int i = 0; i < 7; i++) {
             boolean on = ((r.days >> i) & 1) == 1;
             chips[i].setTextColor(on ? 0xFFFFFFFF : 0xFF6B7286);
-            chips[i].setBackground(on ? Ui.round(0xFF2F6BFF, Ui.dp(this, 9))
+            chips[i].setBackground(on ? Ui.round(0xFF4C6FFF, Ui.dp(this, 9))
                     : Ui.round(0xFFEBEDF3, Ui.dp(this, 9)));
         }
     }

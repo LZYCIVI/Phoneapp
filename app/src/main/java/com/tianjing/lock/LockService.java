@@ -26,6 +26,7 @@ public class LockService extends AccessibilityService {
     private long prevWall;
     private long prevEl;
     private long lastHb;
+    private long lastStep;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -96,14 +97,33 @@ public class LockService extends AccessibilityService {
         }
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence p = e.getPackageName();
-            if (p != null && p.length() > 0) {
-                fg = p.toString();
+            String name = p == null ? null : p.toString();
+            if (!ignore(name)) {
+                fg = name;
             }
-            try {
-                step();
-            } catch (Throwable ignored) {
+            long now = System.currentTimeMillis();
+            if (now - lastStep >= 150) {
+                lastStep = now;
+                try {
+                    step();
+                } catch (Throwable ignored) {
+                }
             }
         }
+    }
+
+    /**
+     * 这些窗口不算「用户切到了别的 app」。
+     * 遮罩自己也会产生窗口事件，不过滤的话会变成：显示遮罩 → 读到自己的包名 → 认为已放行 → 收起 → 再显示，屏幕一直闪。
+     */
+    private boolean ignore(String p) {
+        if (p == null || p.length() == 0) {
+            return true;
+        }
+        if (p.equals("android") || p.equals("com.android.systemui")) {
+            return true;
+        }
+        return overlay != null && p.equals(getPackageName());
     }
 
     @Override
@@ -195,7 +215,7 @@ public class LockService extends AccessibilityService {
             if (r != null) {
                 CharSequence cs = r.getPackageName();
                 String s = cs == null ? null : cs.toString();
-                if (s != null && s.length() > 0 && !s.equals(getPackageName())) {
+                if (!ignore(s)) {
                     fg = s;
                 }
             }
