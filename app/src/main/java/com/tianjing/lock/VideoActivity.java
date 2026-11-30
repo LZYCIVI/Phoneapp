@@ -103,7 +103,33 @@ public class VideoActivity extends BaseActivity {
         dsp.leftMargin = Ui.dp(this, 8);
         dr.addView(dsave, dsp);
         c0.addView(dr);
-        c0.addView(Ui.text(this, "新建规则和预设都用这个值。填 0 就是进去立刻退，不用等。", 11, Ui.INK3, false));
+
+        LinearLayout cr = Ui.row(this);
+        LinearLayout.LayoutParams crlp = new LinearLayout.LayoutParams(-1, -2);
+        crlp.topMargin = Ui.dp(this, 10);
+        cr.setLayoutParams(crlp);
+        cr.addView(Ui.text(this, "冷却秒数", 13, Ui.INK2, false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        final EditText cool = new EditText(this);
+        cool.setInputType(InputType.TYPE_CLASS_NUMBER);
+        cool.setText(String.valueOf(st.videoCool()));
+        cool.setWidth(Ui.dp(this, 64));
+        cool.setGravity(android.view.Gravity.CENTER);
+        cr.addView(cool);
+        TextView csave = Ui.ghost(this, "保存");
+        csave.setOnClickListener(v -> {
+            try {
+                st.setVideoCool(Integer.parseInt(cool.getText().toString().trim()));
+                Toast.makeText(this, "冷却 " + st.videoCool() + " 秒", Toast.LENGTH_SHORT).show();
+            } catch (Throwable t) {
+                Toast.makeText(this, "填个数字", Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams csp = new LinearLayout.LayoutParams(-2, -2);
+        csp.leftMargin = Ui.dp(this, 8);
+        cr.addView(csave, csp);
+        c0.addView(cr);
+        c0.addView(Ui.text(this, "秒数 0 = 进去立刻退。冷却 0 = 每次进去都触发（最短 3 秒，防止连点）。", 11, Ui.INK3, false));
         box.addView(c0);
 
         LinearLayout c1 = card();

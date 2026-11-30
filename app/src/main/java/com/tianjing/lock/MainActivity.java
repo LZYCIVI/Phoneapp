@@ -592,7 +592,7 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权，被关掉会自动恢复" : "未授权，只能发通知提醒");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.8");
+        kv(c, "版本", "0.9");
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);

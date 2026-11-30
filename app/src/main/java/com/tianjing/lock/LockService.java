@@ -317,7 +317,8 @@ public class LockService extends AccessibilityService {
         } else if (hit.threshold > 0 && now - vSince < hit.threshold * 1000L) {
             return;
         }
-        if (now - vCool < 60000) {
+        long cool = Math.max(3000L, Store.get(this).videoCool() * 1000L);
+        if (now - vCool < cool) {
             return;
         }
         vCool = now;

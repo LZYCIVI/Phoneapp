@@ -297,6 +297,14 @@ public class Store {
         sp.edit().putInt("vdef", Math.max(0, Math.min(3600, v))).apply();
     }
 
+    public int videoCool() {
+        return sp.getInt("vcool", 0);
+    }
+
+    public void setVideoCool(int v) {
+        sp.edit().putInt("vcool", Math.max(0, Math.min(600, v))).apply();
+    }
+
     public List<VideoRule> videoRules() {        List<VideoRule> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(sp.getString("vrules", "[]"));
