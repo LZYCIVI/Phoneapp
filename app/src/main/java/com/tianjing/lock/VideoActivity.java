@@ -112,6 +112,36 @@ public class VideoActivity extends BaseActivity {
         c1.addView(r2);
         box.addView(c1);
 
+        LinearLayout c3 = card();
+        c3.addView(Ui.text(this, "一键添加", 16, Ui.INK, true));
+        TextView hint = Ui.text(this, "按实测类名预置：180 秒、回桌面。加完可以再改。", 11, Ui.INK3, false);
+        LinearLayout.LayoutParams hlp3 = new LinearLayout.LayoutParams(-1, -2);
+        hlp3.topMargin = Ui.dp(this, 3);
+        c3.addView(hint, hlp3);
+
+        LinearLayout pr1 = Ui.row(this);
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(-1, -2);
+        p1.topMargin = Ui.dp(this, 12);
+        pr1.setLayoutParams(p1);
+        pr1.addView(preset("微信视频号", "com.tencent.mm", "com.tencent.mm.plugin.finder"),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams pm = new LinearLayout.LayoutParams(0, -2, 1f);
+        pm.leftMargin = Ui.dp(this, 10);
+        pr1.addView(preset("B 站竖屏", "tv.danmaku.bili", "com.bilibili.video.story"), pm);
+        c3.addView(pr1);
+
+        LinearLayout pr2 = Ui.row(this);
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(-1, -2);
+        p2.topMargin = Ui.dp(this, 10);
+        pr2.setLayoutParams(p2);
+        pr2.addView(preset("抖音", "com.ss.android.ugc.aweme", ""),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams pm2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        pm2.leftMargin = Ui.dp(this, 10);
+        pr2.addView(preset("快手", "com.smile.gifmaker", ""), pm2);
+        c3.addView(pr2);
+        box.addView(c3);
+
         LinearLayout c2 = card();
         c2.addView(Ui.text(this, "规则", 16, Ui.INK, true));
         List<VideoRule> rules = st.videoRules();
@@ -126,6 +156,29 @@ public class VideoActivity extends BaseActivity {
             c2.addView(ruleRow(r));
         }
         box.addView(c2);
+    }
+
+    private TextView preset(String text, final String pkg, final String cls) {
+        TextView b = Ui.ghost(this, text);
+        b.setOnClickListener(v -> addPreset(pkg, cls, text));
+        return b;
+    }
+
+    private void addPreset(String pkg, String cls, String name) {
+        Store st = Store.get(this);
+        for (VideoRule r : st.videoRules()) {
+            if (r.pkg.equals(pkg) && r.cls.equals(cls)) {
+                Toast.makeText(this, "已经有这条了", Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+        VideoRule r = new VideoRule();
+        r.id = System.currentTimeMillis();
+        r.pkg = pkg;
+        r.cls = cls;
+        st.putVideoRule(r);
+        Toast.makeText(this, "已添加：" + name, Toast.LENGTH_SHORT).show();
+        build();
     }
 
     private View ruleRow(final VideoRule r) {

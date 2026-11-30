@@ -255,6 +255,9 @@ public class Store {
     }
 
     public void addCapture(String type, String pkg, String cls) {
+        if (!capture()) {
+            return;
+        }
         try {
             JSONArray a = captureLog();
             long now = System.currentTimeMillis();
