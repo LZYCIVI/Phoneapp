@@ -1,0 +1,196 @@
+package com.tianjing.lock;
+
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.List;
+
+public class VideoActivity extends BaseActivity {
+
+    private LinearLayout box;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Ui.BG);
+        box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 18);
+        box.setPadding(p, p, p, Ui.dp(this, 30));
+        sv.addView(box);
+        setContentView(sv);
+        applyInsets(sv);
+        build();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        build();
+    }
+
+    private LinearLayout.LayoutParams weight() {
+        return new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+    }
+
+    private LinearLayout card() {
+        LinearLayout c = Ui.col(this);
+        c.setBackground(Ui.roundStroke(0xFFFFFFFF, Ui.dp(this, 20), Math.max(1, Ui.dp(this, 0.8f)), Ui.LINE));
+        int p = Ui.dp(this, 18);
+        c.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 12);
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private void build() {
+        box.removeAllViews();
+        final Store st = Store.get(this);
+
+        LinearLayout head = Ui.row(this);
+        head.addView(Ui.num(this, "短视频限制", 24, Ui.INK), weight());
+        TextView back = Ui.ghost(this, "返回");
+        back.setOnClickListener(v -> finish());
+        head.addView(back);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2);
+        hlp.bottomMargin = Ui.dp(this, 6);
+        head.setLayoutParams(hlp);
+        box.addView(head);
+        box.addView(Ui.text(this, "连着刷超过设定时长就退出。判定靠窗口类名，先采集再建规则。", 12, Ui.INK2, false));
+
+        LinearLayout c1 = card();
+        LinearLayout.LayoutParams c1lp = new LinearLayout.LayoutParams(-1, -2);
+        c1lp.topMargin = Ui.dp(this, 14);
+        c1.setLayoutParams(c1lp);
+        c1.addView(Ui.text(this, "采集模式", 16, Ui.INK, true));
+
+        LinearLayout r1 = Ui.row(this);
+        LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(-1, -2);
+        r1lp.topMargin = Ui.dp(this, 10);
+        r1.setLayoutParams(r1lp);
+        LinearLayout l1 = Ui.col(this);
+        l1.addView(Ui.text(this, "记录每次切页面时的窗口类名", 13, Ui.INK2, false));
+        l1.addView(Ui.text(this, "开着它去刷一遍，回来挑你说的那一屏", 11, Ui.INK3, false));
+        r1.addView(l1, weight());
+        Switch sw = new Switch(this);
+        sw.setChecked(st.capture());
+        sw.setOnCheckedChangeListener((v, on) -> st.setCapture(on));
+        r1.addView(sw);
+        c1.addView(r1);
+
+        LinearLayout r2 = Ui.row(this);
+        LinearLayout.LayoutParams r2lp = new LinearLayout.LayoutParams(-1, -2);
+        r2lp.topMargin = Ui.dp(this, 12);
+        r2.setLayoutParams(r2lp);
+        TextView view = Ui.ghost(this, "查看记录");
+        view.setOnClickListener(v -> startActivity(new Intent(this, CaptureActivity.class)));
+        r2.addView(view);
+        TextView clr = Ui.text(this, "清空", 12, Ui.INK3, false);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+        clp.leftMargin = Ui.dp(this, 12);
+        clr.setLayoutParams(clp);
+        clr.setOnClickListener(v -> {
+            st.clearCapture();
+            Toast.makeText(this, "已清空", Toast.LENGTH_SHORT).show();
+        });
+        r2.addView(clr);
+        c1.addView(r2);
+        box.addView(c1);
+
+        LinearLayout c2 = card();
+        c2.addView(Ui.text(this, "规则", 16, Ui.INK, true));
+        List<VideoRule> rules = st.videoRules();
+        if (rules.isEmpty()) {
+            TextView empty = Ui.text(this, "还没有规则。开采集，刷一遍，再回来从记录里挑一条建规则。", 12, Ui.INK2, false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dp(this, 10);
+            c2.addView(empty, lp);
+        }
+        for (VideoRule r : rules) {
+            c2.addView(Ui.line(this));
+            c2.addView(ruleRow(r));
+        }
+        box.addView(c2);
+    }
+
+    private View ruleRow(final VideoRule r) {
+        LinearLayout row = Ui.col(this);
+        row.addView(Ui.text(this, AppList.label(this, r.pkg) + (r.enabled ? "" : "（已停用）"), 15, Ui.INK, true));
+        String cls = r.cls.length() == 0 ? "整个 app" : r.cls;
+        row.addView(Ui.text(this, cls + "  ·  " + r.threshold + " 秒  ·  " + r.actionText(), 11, Ui.INK2, false));
+        row.setOnClickListener(v -> edit(r));
+        return row;
+    }
+
+    private void edit(final VideoRule r) {
+        LinearLayout wrap = Ui.col(this);
+        int p = Ui.dp(this, 16);
+        wrap.setPadding(p, p, p, p);
+
+        wrap.addView(Ui.text(this, "连续多少秒算刷视频", 12, Ui.INK2, false));
+        final EditText th = new EditText(this);
+        th.setInputType(InputType.TYPE_CLASS_NUMBER);
+        th.setText(String.valueOf(r.threshold));
+        wrap.addView(th);
+
+        wrap.addView(Ui.text(this, "判定之后做什么", 12, Ui.INK2, false));
+        final int[] act = {r.action};
+        RadioGroup rg = new RadioGroup(this);
+        String[] names = {"只弹提示，不退出", "自动回桌面", "强制停止（需要 Shizuku）"};
+        for (int i = 0; i < names.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(i + 1);
+            rb.setText(names[i]);
+            rg.addView(rb);
+        }
+        rg.check(r.action);
+        rg.setOnCheckedChangeListener((g, id) -> act[0] = id);
+        wrap.addView(rg);
+
+        wrap.addView(Ui.text(this, "页面类名（留空表示整个 app 都算）", 12, Ui.INK2, false));
+        final EditText cls = new EditText(this);
+        cls.setText(r.cls);
+        wrap.addView(cls);
+
+        new AlertDialog.Builder(this)
+                .setTitle(AppList.label(this, r.pkg))
+                .setView(wrap)
+                .setNegativeButton("取消", null)
+                .setNeutralButton("删除", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        Store.get(VideoActivity.this).delVideoRule(r.id);
+                        build();
+                    }
+                })
+                .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            r.threshold = Math.max(10, Integer.parseInt(th.getText().toString().trim()));
+                        } catch (Throwable ignored) {
+                        }
+                        r.action = act[0];
+                        r.cls = cls.getText().toString().trim();
+                        Store.get(VideoActivity.this).putVideoRule(r);
+                        build();
+                    }
+                })
+                .show();
+    }
+}

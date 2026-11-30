@@ -3,6 +3,7 @@ package com.tianjing.lock;
 import android.accessibilityservice.AccessibilityService;
 import android.content.Intent;
 import android.graphics.PixelFormat;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -10,7 +11,9 @@ import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Toast;
 
+import java.util.List;
 import java.util.Set;
 
 public class LockService extends AccessibilityService {
@@ -29,12 +32,20 @@ public class LockService extends AccessibilityService {
     private long lastStep;
     private long appliedFor;
     private boolean repaired;
+    private String lastCls = "";
+    private VideoRule vhit;
+    private long vSince;
+    private long vCool;
 
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
             try {
                 step();
+            } catch (Throwable ignored) {
+            }
+            try {
+                checkVideo(fg, lastCls);
             } catch (Throwable ignored) {
             }
             h.postDelayed(this, 1000);
@@ -103,8 +114,12 @@ public class LockService extends AccessibilityService {
         if (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             CharSequence p = e.getPackageName();
             String name = p == null ? null : p.toString();
+            CharSequence cn = e.getClassName();
+            String cls = cn == null ? "" : cn.toString();
             if (!ignore(name)) {
                 fg = name;
+                lastCls = cls;
+                Store.get(this).addCapture("S", name, cls);
             }
             long now = System.currentTimeMillis();
             if (now - lastStep >= 150) {
@@ -113,6 +128,10 @@ public class LockService extends AccessibilityService {
                     step();
                 } catch (Throwable ignored) {
                 }
+            }
+            try {
+                checkVideo(fg, lastCls);
+            } catch (Throwable ignored) {
             }
         }
     }
@@ -253,8 +272,73 @@ public class LockService extends AccessibilityService {
         return false;
     }
 
-    private void hardOn(Schedule s) {
+    private boolean audioActive() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            return am != null && am.isMusicActive();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 判断当前是不是在「刷视频」，连续超过阈值就执行动作。 */
+    private void checkVideo(String pkg, String cls) {
+        if (pkg == null || pkg.length() == 0) {
+            return;
+        }
         Store st = Store.get(this);
+        VideoRule hit = null;
+        List<VideoRule> rules = st.videoRules();
+        for (VideoRule r : rules) {
+            if (!r.enabled || !r.pkg.equals(pkg)) {
+                continue;
+            }
+            if (r.cls.length() > 0 && (cls == null || !cls.contains(r.cls))) {
+                continue;
+            }
+            if (r.needAudio && !audioActive()) {
+                continue;
+            }
+            hit = r;
+            break;
+        }
+        long now = System.currentTimeMillis();
+        if (hit == null) {
+            vhit = null;
+            vSince = 0;
+            return;
+        }
+        if (vhit == null || vhit.id != hit.id) {
+            vhit = hit;
+            vSince = now;
+            return;
+        }
+        if (now - vSince < hit.threshold * 1000L) {
+            return;
+        }
+        if (now - vCool < 60000) {
+            return;
+        }
+        vCool = now;
+        vSince = now;
+        fire(hit);
+    }
+
+    private void fire(VideoRule r) {
+        Store.get(this).addLog("VIDEO", r.threshold);
+        if (r.action >= 2) {
+            if (r.action == 3 && ShizukuHelper.ready()) {
+                ShizukuHelper.exec("am force-stop " + r.pkg);
+            }
+            performGlobalAction(GLOBAL_ACTION_HOME);
+        }
+        try {
+            Toast.makeText(this, "短视频超时：" + AppList.label(this, r.pkg), Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void hardOn(Schedule s) {        Store st = Store.get(this);
         if (!st.hardMode() || !ShizukuHelper.ready()) {
             hardOff(st);
             return;

@@ -236,6 +236,102 @@ public class Store {
         setDisabledList(cur);
     }
 
+    // ---------------- 采集 ----------------
+
+    public boolean capture() {
+        return sp.getBoolean("capmode", false);
+    }
+
+    public void setCapture(boolean b) {
+        sp.edit().putBoolean("capmode", b).apply();
+    }
+
+    public JSONArray captureLog() {
+        try {
+            return new JSONArray(sp.getString("caplog", "[]"));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    public void addCapture(String type, String pkg, String cls) {
+        try {
+            JSONArray a = captureLog();
+            long now = System.currentTimeMillis();
+            if (a.length() > 0) {
+                JSONObject last = a.optJSONObject(a.length() - 1);
+                if (last != null && pkg.equals(last.optString("p"))
+                        && cls.equals(last.optString("c"))
+                        && now - last.optLong("t") < 1500) {
+                    return;
+                }
+            }
+            JSONObject o = new JSONObject();
+            o.put("t", now);
+            o.put("ty", type);
+            o.put("p", pkg);
+            o.put("c", cls);
+            a.put(o);
+            while (a.length() > 400) {
+                a.remove(0);
+            }
+            sp.edit().putString("caplog", a.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void clearCapture() {
+        sp.edit().remove("caplog").apply();
+    }
+
+    // ---------------- 短视频规则 ----------------
+
+    public List<VideoRule> videoRules() {
+        List<VideoRule> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(sp.getString("vrules", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                out.add(VideoRule.from(a.getJSONObject(i)));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    public void saveVideoRules(List<VideoRule> l) {
+        JSONArray a = new JSONArray();
+        for (VideoRule r : l) {
+            a.put(r.toJson());
+        }
+        sp.edit().putString("vrules", a.toString()).apply();
+    }
+
+    public void putVideoRule(VideoRule r) {
+        List<VideoRule> l = videoRules();
+        boolean hit = false;
+        for (int i = 0; i < l.size(); i++) {
+            if (l.get(i).id == r.id) {
+                l.set(i, r);
+                hit = true;
+            }
+        }
+        if (!hit) {
+            l.add(r);
+        }
+        saveVideoRules(l);
+    }
+
+    public void delVideoRule(long id) {
+        List<VideoRule> l = videoRules();
+        Iterator<VideoRule> it = l.iterator();
+        while (it.hasNext()) {
+            if (it.next().id == id) {
+                it.remove();
+            }
+        }
+        saveVideoRules(l);
+    }
+
     public void setHeartbeat(long t) {
         sp.edit().putLong("hb", t).apply();
     }

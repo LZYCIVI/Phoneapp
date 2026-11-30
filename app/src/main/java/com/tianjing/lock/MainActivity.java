@@ -71,6 +71,7 @@ public class MainActivity extends BaseActivity {
         box.addView(statusCard(now, st));
         box.addView(rulesCard(st));
         box.addView(focusCard());
+        box.addView(videoCard());
         box.addView(settingsCard(st));
         box.addView(tipsCard());
         box.addView(statCard(st));
@@ -320,6 +321,22 @@ public class MainActivity extends BaseActivity {
         return c;
     }
 
+    // ---------------- 短视频 ----------------
+
+    private View videoCard() {
+        LinearLayout c = card();
+        LinearLayout row = Ui.row(this);
+        LinearLayout col = Ui.col(this);
+        col.addView(cardTitle("短视频限制"));
+        col.addView(Ui.text(this, "识别到连续刷视频就退出，可先采集页面", 12, Ui.INK2, false));
+        row.addView(col, weight(1));
+        TextView b = Ui.btn(this, "设置");
+        b.setOnClickListener(v -> startActivity(new Intent(this, VideoActivity.class)));
+        row.addView(right(b));
+        c.addView(row);
+        return c;
+    }
+
     // ---------------- 设置 ----------------
 
     private View settingsCard(final Store st) {
@@ -529,7 +546,7 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权，被关掉会自动恢复" : "未授权，只能发通知提醒");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.4");
+        kv(c, "版本", "0.5");
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
@@ -567,6 +584,8 @@ public class MainActivity extends BaseActivity {
                 label = "禁用 " + o.optLong("ms") + " 个 app";
             } else if (type.equals("RESTORE")) {
                 label = "恢复 " + o.optLong("ms") + " 个 app";
+            } else if (type.equals("VIDEO")) {
+                label = "短视频超时";
             }
             sb.append(f.format(new Date(o.optLong("t")))).append("   ").append(label).append('\n');
         }
