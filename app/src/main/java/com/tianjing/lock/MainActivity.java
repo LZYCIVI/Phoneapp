@@ -68,6 +68,9 @@ public class MainActivity extends BaseActivity {
         long now = System.currentTimeMillis();
         Store st = Store.get(this);
         box.addView(header(st));
+        if (st.master() && !serviceOn()) {
+            box.addView(banner());
+        }
         box.addView(statusCard(now, st));
         box.addView(rulesCard(st));
         box.addView(focusCard());
@@ -151,6 +154,36 @@ public class MainActivity extends BaseActivity {
 
     // ---------------- 状态 ----------------
 
+    private View banner() {
+        LinearLayout c = Ui.col(this);
+        c.setBackground(Ui.roundStroke(0xFFFFF2F0, Ui.dp(this, 18), Math.max(1, Ui.dp(this, 0.8f)), 0xFFF4C9C2));
+        int p = Ui.dp(this, 16);
+        c.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 12);
+        c.setLayoutParams(lp);
+
+        c.addView(Ui.text(this, "无障碍没连上", 15, 0xFFC93030, true));
+        TextView sub = Ui.text(this, "现在不会拦截，也不会记录。装新版本或重启后要重新打开一次。", 12, 0xFF9A5A52, false);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.topMargin = Ui.dp(this, 4);
+        c.addView(sub, slp);
+
+        TextView go = Ui.ghost(this, "去打开");
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, -2);
+        glp.topMargin = Ui.dp(this, 10);
+        go.setLayoutParams(glp);
+        go.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Throwable t) {
+                Toast.makeText(this, "打不开无障碍设置", Toast.LENGTH_SHORT).show();
+            }
+        });
+        c.addView(go);
+        return c;
+    }
+
     private View statusCard(long now, Store st) {
         Schedule s = Schedule.current(this, now);
         boolean unlocked = st.unlockUntil() >= now;
@@ -208,13 +241,25 @@ public class MainActivity extends BaseActivity {
         slp.topMargin = Ui.dp(this, 4);
         c.addView(subT, slp);
 
-        boolean on = accOn();
+        boolean on = serviceOn();
+        boolean enabled = settingOn();
+        String accText;
+        int accColor;
+        if (on) {
+            accText = "无障碍服务 · 运行中";
+            accColor = locked ? 0xFFAFB9D6 : Ui.INK2;
+        } else if (enabled) {
+            accText = "设置里开着，但服务没连上 — 拦截和采集都不会工作";
+            accColor = locked ? 0xFFFFB4A8 : Ui.RED;
+        } else {
+            accText = "无障碍服务 · 未开启，不会拦截";
+            accColor = locked ? 0xFFFFB4A8 : Ui.RED;
+        }
         LinearLayout r = Ui.row(this);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
         rlp.topMargin = Ui.dp(this, 16);
         r.setLayoutParams(rlp);
-        r.addView(Ui.text(this, on ? "无障碍服务 · 已开启" : "无障碍服务 · 未开启，不会拦截", 12,
-                locked ? 0xFFAFB9D6 : (on ? Ui.INK2 : Ui.RED), false), weight(1));
+        r.addView(Ui.text(this, accText, 12, accColor, false), weight(1));
 
         TextView go = Ui.ghost(this, on ? "查看" : "去开启");
         if (locked) {
@@ -234,10 +279,11 @@ public class MainActivity extends BaseActivity {
         return c;
     }
 
-    private boolean accOn() {
-        if (LockService.inst != null) {
-            return true;
-        }
+    private boolean serviceOn() {
+        return LockService.inst != null;
+    }
+
+    private boolean settingOn() {
         try {
             String e = Settings.Secure.getString(getContentResolver(),
                     Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
@@ -546,7 +592,7 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权，被关掉会自动恢复" : "未授权，只能发通知提醒");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.7");
+        kv(c, "版本", "0.8");
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);

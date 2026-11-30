@@ -143,6 +143,14 @@ public class VideoActivity extends BaseActivity {
         });
         r2.addView(clr);
         c1.addView(r2);
+
+        if (LockService.inst == null) {
+            TextView warn = Ui.text(this, "服务没连上：采集不会记录，规则也不会触发。先回首页把无障碍打开。",
+                    11, Ui.RED, false);
+            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
+            wlp.topMargin = Ui.dp(this, 10);
+            c1.addView(warn, wlp);
+        }
         box.addView(c1);
 
         LinearLayout c3 = card();
