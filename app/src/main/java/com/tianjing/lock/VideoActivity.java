@@ -129,7 +129,7 @@ public class VideoActivity extends BaseActivity {
         csp.leftMargin = Ui.dp(this, 8);
         cr.addView(csave, csp);
         c0.addView(cr);
-        c0.addView(Ui.text(this, "秒数 0 = 进去立刻退。冷却 0 = 每次进去都触发（最短 3 秒，防止连点）。", 11, Ui.INK3, false));
+        c0.addView(Ui.text(this, "秒数 0 = 进去立刻退；冷却 0 = 每次进去都触发（最短 3 秒）。判定后一律强制停止进程。", 11, Ui.INK3, false));
         box.addView(c0);
 
         LinearLayout c1 = card();
@@ -255,7 +255,7 @@ public class VideoActivity extends BaseActivity {
         col.addView(Ui.text(this, AppList.label(this, r.pkg) + (r.enabled ? "" : "（已停用）"), 15, Ui.INK, true));
         String cls = r.cls.length() == 0 ? "整个 app" : r.cls;
         String when = r.threshold <= 0 ? "进去就退" : (r.threshold + " 秒");
-        col.addView(Ui.text(this, cls + "  ·  " + when + "  ·  " + r.actionText(), 11, Ui.INK2, false));
+        col.addView(Ui.text(this, cls + "  ·  " + when + "  ·  强制停止", 11, Ui.INK2, false));
         row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView b = Ui.ghost(this, "改");
         b.setOnClickListener(v -> edit(r));
@@ -275,19 +275,18 @@ public class VideoActivity extends BaseActivity {
         th.setText(String.valueOf(r.threshold));
         wrap.addView(th);
 
-        wrap.addView(Ui.text(this, "判定之后做什么", 12, Ui.INK2, false));
-        final int[] act = {r.action};
-        RadioGroup rg = new RadioGroup(this);
-        String[] names = {"只弹提示，不退出", "自动回桌面", "强制停止（需要 Shizuku）"};
-        for (int i = 0; i < names.length; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(i + 1);
-            rb.setText(names[i]);
-            rg.addView(rb);
+        wrap.addView(Ui.text(this, "判定之后", 12, Ui.INK2, false));
+        TextView fixed = Ui.text(this, "强制停止该 app 的进程（固定，不可更改）", 13, Ui.INK, true);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.topMargin = Ui.dp(this, 4);
+        wrap.addView(fixed, flp);
+        if (!ShizukuHelper.ready()) {
+            TextView need = Ui.text(this, "Shizuku 没连上，现在只能退回桌面。连上后才是真的杀进程。",
+                    11, Ui.RED, false);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
+            nlp.topMargin = Ui.dp(this, 4);
+            wrap.addView(need, nlp);
         }
-        rg.check(r.action);
-        rg.setOnCheckedChangeListener((g, id) -> act[0] = id);
-        wrap.addView(rg);
 
         wrap.addView(Ui.text(this, "页面类名（留空表示整个 app 都算）", 12, Ui.INK2, false));
         final EditText cls = new EditText(this);
@@ -312,7 +311,7 @@ public class VideoActivity extends BaseActivity {
                             r.threshold = Math.max(0, Integer.parseInt(th.getText().toString().trim()));
                         } catch (Throwable ignored) {
                         }
-                        r.action = act[0];
+                        r.action = 3;
                         r.cls = cls.getText().toString().trim();
                         Store.get(VideoActivity.this).putVideoRule(r);
                         build();

@@ -328,14 +328,16 @@ public class LockService extends AccessibilityService {
 
     private void fire(VideoRule r) {
         Store.get(this).addLog("VIDEO", r.threshold);
-        if (r.action >= 2) {
-            if (r.action == 3 && ShizukuHelper.ready()) {
-                ShizukuHelper.exec("am force-stop " + r.pkg);
-            }
-            performGlobalAction(GLOBAL_ACTION_HOME);
+        boolean killed = false;
+        if (ShizukuHelper.ready()) {
+            ShizukuHelper.exec("am force-stop " + r.pkg);
+            killed = true;
         }
+        performGlobalAction(GLOBAL_ACTION_HOME);
         try {
-            Toast.makeText(this, "短视频超时：" + AppList.label(this, r.pkg), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, killed
+                    ? "已强制停止：" + AppList.label(this, r.pkg)
+                    : "Shizuku 没连上，只退回桌面", Toast.LENGTH_SHORT).show();
         } catch (Throwable ignored) {
         }
     }
