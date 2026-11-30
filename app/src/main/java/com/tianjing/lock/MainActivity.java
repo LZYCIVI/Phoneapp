@@ -1,6 +1,7 @@
 package com.tianjing.lock;
 
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
@@ -18,11 +19,15 @@ import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends BaseActivity {
 
-    private LinearLayout box;
+    private static final String[] TABS = {"首页", "规则", "短视频", "更多"};
+    private final TextView[] navItems = new TextView[TABS.length];
+    private LinearLayout content;
+    private int tab = 0;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -34,7 +39,7 @@ public class MainActivity extends BaseActivity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        build();
+                        refresh();
                     }
                 });
             }
@@ -45,40 +50,113 @@ public class MainActivity extends BaseActivity {
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
-        sv.setBackgroundColor(Ui.BG);
-        box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int p = Ui.dp(this, 18);
-        box.setPadding(p, p, p, Ui.dp(this, 30));
-        sv.addView(box);
-        setContentView(sv);
-        applyInsets(sv);
+
+        LinearLayout root = Ui.col(this);
+        root.setBackgroundColor(Ui.BG);
+        content = Ui.col(this);
+        content.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(content);
+        root.addView(navBar());
+        setContentView(root);
+        applyInsets(root);
+        refresh();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        build();
+        refresh();
     }
 
-    private void build() {
-        box.removeAllViews();
+    // ---------------- 底部导航 ----------------
+
+    private View navBar() {
+        LinearLayout bar = Ui.row(this);
+        bar.setBackgroundColor(0xFFFFFFFF);
+        int p = Ui.dp(this, 8);
+        bar.setPadding(p, p, p, p);
+        for (int i = 0; i < TABS.length; i++) {
+            final int idx = i;
+            TextView t = Ui.text(this, TABS[i], 13, Ui.INK3, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) {
+                lp.leftMargin = Ui.dp(this, 6);
+            }
+            t.setLayoutParams(lp);
+            t.setOnClickListener(v -> {
+                tab = idx;
+                refresh();
+            });
+            navItems[i] = t;
+            bar.addView(t);
+        }
+        return bar;
+    }
+
+    private void paintNav() {
+        for (int i = 0; i < navItems.length; i++) {
+            boolean on = i == tab;
+            navItems[i].setTextColor(on ? Ui.BLUE : Ui.INK3);
+            navItems[i].setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            navItems[i].setBackground(on ? Ui.round(Ui.BLUE_SOFT, Ui.dp(this, 12)) : null);
+        }
+    }
+
+    // ---------------- 分页 ----------------
+
+    private void refresh() {
+        if (navItems[0] != null) {
+            paintNav();
+        }
+        content.removeAllViews();
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.setBackgroundColor(Ui.BG);
+        LinearLayout page = Ui.col(this);
+        int p = Ui.dp(this, 18);
+        page.setPadding(p, p, p, Ui.dp(this, 26));
+        sv.addView(page);
+        content.addView(sv);
+
         long now = System.currentTimeMillis();
         Store st = Store.get(this);
-        box.addView(header(st));
-        if (st.master() && !serviceOn()) {
-            box.addView(banner());
+        if (tab == 0) {
+            page0(page, now, st);
+        } else if (tab == 1) {
+            page1(page, st);
+        } else if (tab == 2) {
+            page2(page, st);
+        } else {
+            page3(page, now, st);
         }
-        box.addView(statusCard(now, st));
-        box.addView(rulesCard(st));
-        box.addView(focusCard());
-        box.addView(videoCard());
-        box.addView(settingsCard(st));
-        box.addView(tipsCard());
-        box.addView(statCard(st));
-        box.addView(diagCard(now, st));
+    }
+
+    private void page0(LinearLayout page, long now, Store st) {
+        page.addView(header(st));
+        if (st.master() && !serviceOn()) {
+            page.addView(banner());
+        }
+        page.addView(statusCard(now, st));
+        page.addView(quickCard());
+    }
+
+    private void page1(LinearLayout page, Store st) {
+        page.addView(rulesCard(st));
+        page.addView(focusCard());
+    }
+
+    private void page2(LinearLayout page, Store st) {
+        page.addView(videoSummary(st));
+    }
+
+    private void page3(LinearLayout page, long now, Store st) {
+        page.addView(settingsCard(st));
+        page.addView(tipsCard());
+        page.addView(statCard(st));
+        page.addView(diagCard(now, st));
     }
 
     // ---------------- 基础件 ----------------
@@ -144,15 +222,13 @@ public class MainActivity extends BaseActivity {
         sw.setChecked(st.master());
         sw.setOnCheckedChangeListener((v, on) -> {
             st.setMaster(on);
-            build();
+            refresh();
             Toast.makeText(this, on ? "锁定已打开" : "锁定已关闭", Toast.LENGTH_SHORT).show();
         });
         row.addView(sw);
         wrap.addView(row);
         return wrap;
     }
-
-    // ---------------- 状态 ----------------
 
     private View banner() {
         LinearLayout c = Ui.col(this);
@@ -184,6 +260,8 @@ public class MainActivity extends BaseActivity {
         return c;
     }
 
+    // ---------------- 状态 ----------------
+
     private View statusCard(long now, Store st) {
         Schedule s = Schedule.current(this, now);
         boolean unlocked = st.unlockUntil() >= now;
@@ -192,10 +270,7 @@ public class MainActivity extends BaseActivity {
         LinearLayout c = Ui.col(this);
         c.setBackground(locked
                 ? Ui.gradient(0xFF2E3A63, 0xFF141A28, Ui.dp(this, 22))
-                : Ui.gradient(0xFFFFFFFF, 0xFFF8FAFF, Ui.dp(this, 22)));
-        if (!locked) {
-            c.setBackground(Ui.roundStroke(0xFFFFFFFF, Ui.dp(this, 22), Math.max(1, Ui.dp(this, 0.8f)), Ui.LINE));
-        }
+                : Ui.roundStroke(0xFFFFFFFF, Ui.dp(this, 22), Math.max(1, Ui.dp(this, 0.8f)), Ui.LINE));
         int p = Ui.dp(this, 18);
         c.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -228,7 +303,7 @@ public class MainActivity extends BaseActivity {
         } else {
             long next = Schedule.nextStart(this, now);
             big = next > 0 ? "下一次 " + new SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(new Date(next)) : "还没有规则";
-            sub = next > 0 ? "到点自动进入锁定状态" : "在下面加一条规则";
+            sub = next > 0 ? "到点自动进入锁定状态" : "在「规则」页加一条";
         }
 
         TextView bigT = Ui.text(this, big, 21, mainInk, true);
@@ -241,15 +316,15 @@ public class MainActivity extends BaseActivity {
         slp.topMargin = Ui.dp(this, 4);
         c.addView(subT, slp);
 
-        boolean on = serviceOn();
+        boolean running = serviceOn();
         boolean enabled = settingOn();
         String accText;
         int accColor;
-        if (on) {
+        if (running) {
             accText = "无障碍服务 · 运行中";
             accColor = locked ? 0xFFAFB9D6 : Ui.INK2;
         } else if (enabled) {
-            accText = "设置里开着，但服务没连上 — 拦截和采集都不会工作";
+            accText = "设置里开着，但服务没连上 — 不会拦截";
             accColor = locked ? 0xFFFFB4A8 : Ui.RED;
         } else {
             accText = "无障碍服务 · 未开启，不会拦截";
@@ -261,7 +336,7 @@ public class MainActivity extends BaseActivity {
         r.setLayoutParams(rlp);
         r.addView(Ui.text(this, accText, 12, accColor, false), weight(1));
 
-        TextView go = Ui.ghost(this, on ? "查看" : "去开启");
+        TextView go = Ui.ghost(this, running ? "查看" : "去开启");
         if (locked) {
             go.setTextColor(0xFFFFFFFF);
             go.setBackground(Ui.roundStroke(0x22FFFFFF, Ui.dp(this, 10), Math.max(1, Ui.dp(this, 0.8f)), 0x33FFFFFF));
@@ -293,6 +368,38 @@ public class MainActivity extends BaseActivity {
         }
     }
 
+    // ---------------- 快捷 ----------------
+
+    private View quickCard() {
+        LinearLayout c = card();
+        c.addView(cardTitle("快捷"));
+        LinearLayout r = Ui.row(this);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = Ui.dp(this, 12);
+        r.setLayoutParams(rlp);
+
+        TextView a = Ui.ghost(this, "临时专注");
+        a.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+        a.setOnClickListener(v -> startActivity(new Intent(this, FocusActivity.class)));
+        r.addView(a);
+
+        LinearLayout.LayoutParams m2 = new LinearLayout.LayoutParams(0, -2, 1f);
+        m2.leftMargin = Ui.dp(this, 10);
+        TextView b = Ui.ghost(this, "短视频限制");
+        b.setLayoutParams(m2);
+        b.setOnClickListener(v -> startActivity(new Intent(this, VideoActivity.class)));
+        r.addView(b);
+        c.addView(r);
+
+        TextView add = Ui.text(this, "新增一条锁定规则 ›", 13, Ui.BLUE, true);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
+        al.topMargin = Ui.dp(this, 14);
+        add.setLayoutParams(al);
+        add.setOnClickListener(v -> startActivity(new Intent(this, RuleEditActivity.class)));
+        c.addView(add);
+        return c;
+    }
+
     // ---------------- 规则 ----------------
 
     private View rulesCard(Store st) {
@@ -322,9 +429,6 @@ public class MainActivity extends BaseActivity {
 
     private View ruleRow(final Rule r) {
         LinearLayout row = Ui.row(this);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        row.setLayoutParams(lp);
-
         View bar = new View(this);
         bar.setBackground(Ui.round(r.enabled ? Ui.BLUE : 0xFFD7DBE6, Ui.dp(this, 2)));
         bar.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(this, 3), Ui.dp(this, 34)));
@@ -367,19 +471,55 @@ public class MainActivity extends BaseActivity {
         return c;
     }
 
-    // ---------------- 短视频 ----------------
+    // ---------------- 短视频概览 ----------------
 
-    private View videoCard() {
+    private View videoSummary(Store st) {
         LinearLayout c = card();
         LinearLayout row = Ui.row(this);
         LinearLayout col = Ui.col(this);
         col.addView(cardTitle("短视频限制"));
-        col.addView(Ui.text(this, "识别到连续刷视频就退出，可先采集页面", 12, Ui.INK2, false));
+        List<VideoRule> rules = st.videoRules();
+        TextView sub = Ui.text(this, rules.isEmpty() ? "还没有规则" : rules.size() + " 条规则 · 判定后强制停止进程",
+                12, Ui.INK2, false);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.topMargin = Ui.dp(this, 3);
+        col.addView(sub, slp);
         row.addView(col, weight(1));
-        TextView b = Ui.btn(this, "设置");
+        TextView b = Ui.btn(this, "打开");
         b.setOnClickListener(v -> startActivity(new Intent(this, VideoActivity.class)));
         row.addView(right(b));
         c.addView(row);
+
+        for (final VideoRule r : rules) {
+            c.addView(Ui.line(this));
+            LinearLayout rr = Ui.col(this);
+            String name = AppList.label(this, r.pkg) + (r.enabled ? "" : "（已停用）");
+            rr.addView(Ui.text(this, name, 14, Ui.INK, true));
+            String cls = r.cls.length() == 0 ? "整个 app" : r.cls;
+            String when = r.threshold <= 0 ? "进去就退" : (r.threshold + " 秒");
+            rr.addView(Ui.text(this, cls + "  ·  " + when + "  ·  强制停止", 11, Ui.INK2, false));
+            rr.setOnClickListener(v -> startActivity(new Intent(this, VideoActivity.class)));
+            c.addView(rr);
+        }
+
+        c.addView(Ui.line(this));
+        LinearLayout cap = Ui.row(this);
+        LinearLayout capCol = Ui.col(this);
+        capCol.addView(Ui.text(this, "采集模式", 14, Ui.INK, false));
+        capCol.addView(Ui.text(this, "记录窗口类名，用来建规则", 11, Ui.INK3, false));
+        cap.addView(capCol, weight(1));
+        Switch sw = new Switch(this);
+        sw.setChecked(st.capture());
+        sw.setOnCheckedChangeListener((v, on) -> st.setCapture(on));
+        cap.addView(sw);
+        c.addView(cap);
+
+        TextView go = Ui.text(this, "查看更多设置 ›", 13, Ui.BLUE, true);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+        glp.topMargin = Ui.dp(this, 14);
+        go.setLayoutParams(glp);
+        go.setOnClickListener(v -> startActivity(new Intent(this, VideoActivity.class)));
+        c.addView(go);
         return c;
     }
 
@@ -469,7 +609,7 @@ public class MainActivity extends BaseActivity {
         hsw.setChecked(st.hardMode());
         hsw.setOnCheckedChangeListener((v, on) -> {
             st.setHardMode(on);
-            build();
+            refresh();
         });
         r4.addView(hsw);
         c.addView(r4);
@@ -560,7 +700,7 @@ public class MainActivity extends BaseActivity {
         lp2.topMargin = Ui.dp(this, 10);
         g2.setLayoutParams(lp2);
         g2.addView(metric("服务中断", String.valueOf(st.count7d("GAP") + st.count7d("OFF"))), weight(1));
-        View m4 = metric("改动时间", String.valueOf(st.count7d("TIME")));
+        View m4 = metric("短视频超时", String.valueOf(st.count7d("VIDEO")));
         LinearLayout.LayoutParams l4 = new LinearLayout.LayoutParams(0, -2, 1f);
         l4.leftMargin = Ui.dp(this, 10);
         g2.addView(m4, l4);
@@ -590,9 +730,9 @@ public class MainActivity extends BaseActivity {
                 ? LockService.inst.peekFg() : "—");
         kv(c, "当前时段", s == null ? "无" : s.name);
         kv(c, "规则数", String.valueOf(st.rules().size()));
-        kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权，被关掉会自动恢复" : "未授权，只能发通知提醒");
+        kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权" : "未授权");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.10");
+        kv(c, "版本", "0.11");
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
@@ -631,7 +771,7 @@ public class MainActivity extends BaseActivity {
             } else if (type.equals("RESTORE")) {
                 label = "恢复 " + o.optLong("ms") + " 个 app";
             } else if (type.equals("VIDEO")) {
-                label = "短视频超时";
+                label = "短视频强制停止";
             }
             sb.append(f.format(new Date(o.optLong("t")))).append("   ").append(label).append('\n');
         }
