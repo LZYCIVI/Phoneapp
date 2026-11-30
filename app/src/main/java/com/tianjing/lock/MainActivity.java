@@ -28,6 +28,18 @@ public class MainActivity extends BaseActivity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         HealReceiver.schedule(this);
+        ShizukuHelper.init(this, new ShizukuHelper.Listener() {
+            @Override
+            public void onShizukuState() {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        build();
+                    }
+                });
+            }
+        });
+        HardBlock.repairIfNeeded(this);
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -382,6 +394,64 @@ public class MainActivity extends BaseActivity {
         });
         r3.addView(right(save2));
         c.addView(r3);
+
+        c.addView(Ui.line(this));
+
+        LinearLayout r4 = Ui.row(this);
+        LinearLayout hc = Ui.col(this);
+        hc.addView(Ui.text(this, "硬拦截（Shizuku）", 14, Ui.INK, false));
+        hc.addView(Ui.text(this, "锁定时直接禁用白名单外的 app", 11, Ui.INK3, false));
+        r4.addView(hc, weight(1));
+        Switch hsw = new Switch(this);
+        hsw.setChecked(st.hardMode());
+        hsw.setOnCheckedChangeListener((v, on) -> {
+            st.setHardMode(on);
+            build();
+        });
+        r4.addView(hsw);
+        c.addView(r4);
+
+        LinearLayout r5 = Ui.row(this);
+        LinearLayout.LayoutParams l5 = new LinearLayout.LayoutParams(-1, -2);
+        l5.topMargin = Ui.dp(this, 10);
+        r5.setLayoutParams(l5);
+        r5.addView(Ui.text(this, ShizukuHelper.statusText(this), 12, Ui.INK2, false), weight(1));
+
+        if (ShizukuHelper.installed() && ShizukuHelper.available() && !ShizukuHelper.granted()) {
+            TextView gr = Ui.ghost(this, "授权");
+            gr.setOnClickListener(v -> ShizukuHelper.request());
+            r5.addView(gr);
+        } else if (!ShizukuHelper.installed()) {
+            TextView gr = Ui.ghost(this, "去装");
+            gr.setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://shizuku.rikka.app/download/")));
+                } catch (Throwable t) {
+                    Toast.makeText(this, "打不开浏览器", Toast.LENGTH_SHORT).show();
+                }
+            });
+            r5.addView(gr);
+        } else if (ShizukuHelper.granted() && !ShizukuHelper.ready()) {
+            TextView gr = Ui.ghost(this, "重连");
+            gr.setOnClickListener(v -> ShizukuHelper.bind());
+            r5.addView(gr);
+        }
+        c.addView(r5);
+
+        TextView fix = Ui.text(this, "恢复全部被禁用的 app", 12, Ui.BLUE, true);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.topMargin = Ui.dp(this, 10);
+        fix.setLayoutParams(flp);
+        fix.setOnClickListener(v -> {
+            if (!ShizukuHelper.ready()) {
+                Toast.makeText(this, "Shizuku 没连上，恢复不了", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            HardBlock.restore(this);
+            Toast.makeText(this, "正在恢复", Toast.LENGTH_SHORT).show();
+        });
+        c.addView(fix);
         return c;
     }
 
@@ -458,7 +528,8 @@ public class MainActivity extends BaseActivity {
         kv(c, "当前时段", s == null ? "无" : s.name);
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权，被关掉会自动恢复" : "未授权，只能发通知提醒");
-        kv(c, "版本", "0.3");
+        kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
+        kv(c, "版本", "0.4");
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
@@ -492,6 +563,10 @@ public class MainActivity extends BaseActivity {
                 label = "系统时间被改";
             } else if (type.equals("HEAL")) {
                 label = "自动恢复无障碍";
+            } else if (type.equals("HARD")) {
+                label = "禁用 " + o.optLong("ms") + " 个 app";
+            } else if (type.equals("RESTORE")) {
+                label = "恢复 " + o.optLong("ms") + " 个 app";
             }
             sb.append(f.format(new Date(o.optLong("t")))).append("   ").append(label).append('\n');
         }

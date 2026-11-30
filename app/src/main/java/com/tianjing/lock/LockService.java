@@ -27,6 +27,8 @@ public class LockService extends AccessibilityService {
     private long prevEl;
     private long lastHb;
     private long lastStep;
+    private long appliedFor;
+    private boolean repaired;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -85,6 +87,7 @@ public class LockService extends AccessibilityService {
         inst = this;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         always = AppList.alwaysAllow(this);
+        ShizukuHelper.init(this, null);
         HealReceiver.schedule(this);
         HealReceiver.cancelNote(this);
         checkGap();
@@ -178,12 +181,17 @@ public class LockService extends AccessibilityService {
         }
         prevWall = now;
         prevEl = el;
+        if (!repaired && ShizukuHelper.ready()) {
+            repaired = true;
+            HardBlock.repairIfNeeded(this);
+        }
         if (now - lastHb > 30000) {
             st.setHeartbeat(now);
             lastHb = now;
         }
         if (!st.master()) {
             cur = null;
+            hardOff(st);
             hide();
             return;
         }
@@ -193,10 +201,12 @@ public class LockService extends AccessibilityService {
             if (st.reqAt() > 0) {
                 st.setReqAt(0);
             }
+            hardOff(st);
             hide();
             return;
         }
         cur = s;
+        hardOn(s);
         String p = foreground();
         if (p == null) {
             return;
@@ -211,8 +221,7 @@ public class LockService extends AccessibilityService {
         }
     }
 
-    private String foreground() {
-        try {
+    private String foreground() {        try {
             AccessibilityNodeInfo r = getRootInActiveWindow();
             if (r != null) {
                 CharSequence cs = r.getPackageName();
@@ -242,6 +251,25 @@ public class LockService extends AccessibilityService {
             }
         }
         return false;
+    }
+
+    private void hardOn(Schedule s) {
+        Store st = Store.get(this);
+        if (!st.hardMode() || !ShizukuHelper.ready()) {
+            hardOff(st);
+            return;
+        }
+        if (appliedFor != s.endAt) {
+            appliedFor = s.endAt;
+            HardBlock.apply(this, s.apps, always);
+        }
+    }
+
+    private void hardOff(Store st) {
+        if (appliedFor != 0) {
+            appliedFor = 0;
+            HardBlock.restore(this);
+        }
     }
 
     private void show(Schedule s) {

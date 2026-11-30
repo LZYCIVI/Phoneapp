@@ -200,6 +200,42 @@ public class Store {
         return sp.getLong("hb", 0);
     }
 
+    // ---------------- 硬拦截 ----------------
+
+    public boolean hardMode() {
+        return sp.getBoolean("hard", false);
+    }
+
+    public void setHardMode(boolean b) {
+        sp.edit().putBoolean("hard", b).apply();
+    }
+
+    public List<String> disabledList() {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(sp.getString("disabled", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                out.add(a.getString(i));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    public void setDisabledList(List<String> l) {
+        sp.edit().putString("disabled", toArr(l).toString()).apply();
+    }
+
+    public void addDisabled(List<String> add) {
+        List<String> cur = disabledList();
+        for (String p : add) {
+            if (!cur.contains(p)) {
+                cur.add(p);
+            }
+        }
+        setDisabledList(cur);
+    }
+
     public void setHeartbeat(long t) {
         sp.edit().putLong("hb", t).apply();
     }
