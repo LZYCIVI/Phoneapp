@@ -311,9 +311,10 @@ public class LockService extends AccessibilityService {
         if (vhit == null || vhit.id != hit.id) {
             vhit = hit;
             vSince = now;
-            return;
-        }
-        if (now - vSince < hit.threshold * 1000L) {
+            if (hit.threshold > 0) {
+                return;
+            }
+        } else if (hit.threshold > 0 && now - vSince < hit.threshold * 1000L) {
             return;
         }
         if (now - vCool < 60000) {

@@ -73,6 +73,39 @@ public class VideoActivity extends BaseActivity {
         box.addView(head);
         box.addView(Ui.text(this, "连着刷超过设定时长就退出。判定靠窗口类名，先采集再建规则。", 12, Ui.INK2, false));
 
+        LinearLayout c0 = card();
+        LinearLayout.LayoutParams c0lp = new LinearLayout.LayoutParams(-1, -2);
+        c0lp.topMargin = Ui.dp(this, 14);
+        c0.setLayoutParams(c0lp);
+        c0.addView(Ui.text(this, "参数", 16, Ui.INK, true));
+        LinearLayout dr = Ui.row(this);
+        LinearLayout.LayoutParams drlp = new LinearLayout.LayoutParams(-1, -2);
+        drlp.topMargin = Ui.dp(this, 8);
+        dr.setLayoutParams(drlp);
+        dr.addView(Ui.text(this, "默认秒数", 13, Ui.INK2, false),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        final EditText def = new EditText(this);
+        def.setInputType(InputType.TYPE_CLASS_NUMBER);
+        def.setText(String.valueOf(st.videoDefault()));
+        def.setWidth(Ui.dp(this, 64));
+        def.setGravity(android.view.Gravity.CENTER);
+        dr.addView(def);
+        TextView dsave = Ui.ghost(this, "保存");
+        dsave.setOnClickListener(v -> {
+            try {
+                st.setVideoDefault(Integer.parseInt(def.getText().toString().trim()));
+                Toast.makeText(this, "默认 " + st.videoDefault() + " 秒", Toast.LENGTH_SHORT).show();
+            } catch (Throwable t) {
+                Toast.makeText(this, "填个数字", Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams dsp = new LinearLayout.LayoutParams(-2, -2);
+        dsp.leftMargin = Ui.dp(this, 8);
+        dr.addView(dsave, dsp);
+        c0.addView(dr);
+        c0.addView(Ui.text(this, "新建规则和预设都用这个值。填 0 就是进去立刻退，不用等。", 11, Ui.INK3, false));
+        box.addView(c0);
+
         LinearLayout c1 = card();
         LinearLayout.LayoutParams c1lp = new LinearLayout.LayoutParams(-1, -2);
         c1lp.topMargin = Ui.dp(this, 14);
@@ -176,16 +209,23 @@ public class VideoActivity extends BaseActivity {
         r.id = System.currentTimeMillis();
         r.pkg = pkg;
         r.cls = cls;
+        r.threshold = st.videoDefault();
         st.putVideoRule(r);
         Toast.makeText(this, "已添加：" + name, Toast.LENGTH_SHORT).show();
         build();
     }
 
     private View ruleRow(final VideoRule r) {
-        LinearLayout row = Ui.col(this);
-        row.addView(Ui.text(this, AppList.label(this, r.pkg) + (r.enabled ? "" : "（已停用）"), 15, Ui.INK, true));
+        LinearLayout row = Ui.row(this);
+        LinearLayout col = Ui.col(this);
+        col.addView(Ui.text(this, AppList.label(this, r.pkg) + (r.enabled ? "" : "（已停用）"), 15, Ui.INK, true));
         String cls = r.cls.length() == 0 ? "整个 app" : r.cls;
-        row.addView(Ui.text(this, cls + "  ·  " + r.threshold + " 秒  ·  " + r.actionText(), 11, Ui.INK2, false));
+        String when = r.threshold <= 0 ? "进去就退" : (r.threshold + " 秒");
+        col.addView(Ui.text(this, cls + "  ·  " + when + "  ·  " + r.actionText(), 11, Ui.INK2, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView b = Ui.ghost(this, "改");
+        b.setOnClickListener(v -> edit(r));
+        row.addView(b);
         row.setOnClickListener(v -> edit(r));
         return row;
     }
@@ -195,7 +235,7 @@ public class VideoActivity extends BaseActivity {
         int p = Ui.dp(this, 16);
         wrap.setPadding(p, p, p, p);
 
-        wrap.addView(Ui.text(this, "连续多少秒算刷视频", 12, Ui.INK2, false));
+        wrap.addView(Ui.text(this, "秒数（0 = 进去立刻退）", 12, Ui.INK2, false));
         final EditText th = new EditText(this);
         th.setInputType(InputType.TYPE_CLASS_NUMBER);
         th.setText(String.valueOf(r.threshold));
@@ -235,7 +275,7 @@ public class VideoActivity extends BaseActivity {
                     @Override
                     public void onClick(DialogInterface d, int w) {
                         try {
-                            r.threshold = Math.max(10, Integer.parseInt(th.getText().toString().trim()));
+                            r.threshold = Math.max(0, Integer.parseInt(th.getText().toString().trim()));
                         } catch (Throwable ignored) {
                         }
                         r.action = act[0];

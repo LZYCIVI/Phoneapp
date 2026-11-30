@@ -149,6 +149,7 @@ public class CaptureActivity extends BaseActivity {
                         r.id = System.currentTimeMillis();
                         r.pkg = pkg;
                         r.cls = cls;
+                        r.threshold = Store.get(CaptureActivity.this).videoDefault();
                         Store.get(CaptureActivity.this).putVideoRule(r);
                         Toast.makeText(CaptureActivity.this, "已建规则，去列表里调参数", Toast.LENGTH_SHORT).show();
                         finish();

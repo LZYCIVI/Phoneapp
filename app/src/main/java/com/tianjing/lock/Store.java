@@ -289,8 +289,15 @@ public class Store {
 
     // ---------------- 短视频规则 ----------------
 
-    public List<VideoRule> videoRules() {
-        List<VideoRule> out = new ArrayList<>();
+    public int videoDefault() {
+        return sp.getInt("vdef", 180);
+    }
+
+    public void setVideoDefault(int v) {
+        sp.edit().putInt("vdef", Math.max(0, Math.min(3600, v))).apply();
+    }
+
+    public List<VideoRule> videoRules() {        List<VideoRule> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(sp.getString("vrules", "[]"));
             for (int i = 0; i < a.length(); i++) {
