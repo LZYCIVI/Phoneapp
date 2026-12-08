@@ -95,6 +95,26 @@ public class Schedule {
         return 0;
     }
 
+    /** 夜间时段（可跨零点）。开始等于结束视为全天。 */
+    public static boolean nightNow(Context c, long now) {
+        Store st = Store.get(c);
+        if (!st.nightOn()) {
+            return false;
+        }
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(now);
+        int m = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
+        int s = st.nightStart();
+        int e = st.nightEnd();
+        if (s == e) {
+            return true;
+        }
+        if (s < e) {
+            return m >= s && m < e;
+        }
+        return m >= s || m < e;
+    }
+
     /** 下一次开始锁定的时间，找不到返回 0。 */
     public static long nextStart(Context c, long now) {
         Store st = Store.get(c);

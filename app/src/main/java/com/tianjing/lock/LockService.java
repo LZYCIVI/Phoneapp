@@ -322,6 +322,17 @@ public class LockService extends AccessibilityService {
             vSince = 0;
             return;
         }
+        // 夜间时段：判定到就直接杀，不看阈值
+        if (Schedule.nightNow(this, now)) {
+            if (now - vCool < 3000) {
+                return;
+            }
+            vhit = hit;
+            vSince = now;
+            vCool = now;
+            fire(hit);
+            return;
+        }
         if (vhit == null || vhit.id != hit.id) {
             vhit = hit;
             vSince = now;

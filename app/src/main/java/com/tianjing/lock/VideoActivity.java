@@ -1,6 +1,7 @@
 package com.tianjing.lock;
 
 import android.app.AlertDialog;
+import android.app.TimePickerDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
@@ -13,6 +14,7 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.TimePicker;
 import android.widget.Toast;
 
 import java.util.List;
@@ -132,6 +134,35 @@ public class VideoActivity extends BaseActivity {
         c0.addView(Ui.text(this, "秒数 0 = 进去立刻退；冷却 0 = 每次进去都触发（最短 3 秒）。判定后一律强制停止进程。", 11, Ui.INK3, false));
         box.addView(c0);
 
+        LinearLayout cn = card();
+        LinearLayout nr = Ui.row(this);
+        final LinearLayout nc = Ui.col(this);
+        nc.addView(Ui.text(this, "夜间", 16, Ui.INK, true));
+        nc.addView(Ui.text(this, "这段时间内判定到看视频，立刻强制停止", 11, Ui.INK3, false));
+        nr.addView(nc, new LinearLayout.LayoutParams(0, -2, 1f));
+        Switch nsw = new Switch(this);
+        nsw.setChecked(st.nightOn());
+        nsw.setOnCheckedChangeListener((v, on) -> st.setNightOn(on));
+        nr.addView(nsw);
+        cn.addView(nr);
+
+        LinearLayout tr = Ui.row(this);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(-1, -2);
+        trlp.topMargin = Ui.dp(this, 12);
+        tr.setLayoutParams(trlp);
+        TextView ns = Ui.ghost(this, "开始 " + hm(st.nightStart()));
+        ns.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+        ns.setOnClickListener(v -> pickNight(true));
+        tr.addView(ns);
+        LinearLayout.LayoutParams nelp = new LinearLayout.LayoutParams(0, -2, 1f);
+        nelp.leftMargin = Ui.dp(this, 10);
+        TextView ne = Ui.ghost(this, "结束 " + hm(st.nightEnd()));
+        ne.setLayoutParams(nelp);
+        ne.setOnClickListener(v -> pickNight(false));
+        tr.addView(ne);
+        cn.addView(tr);
+        box.addView(cn);
+
         LinearLayout c1 = card();
         LinearLayout.LayoutParams c1lp = new LinearLayout.LayoutParams(-1, -2);
         c1lp.topMargin = Ui.dp(this, 14);
@@ -247,6 +278,26 @@ public class VideoActivity extends BaseActivity {
         st.putVideoRule(r);
         Toast.makeText(this, "已添加：" + name, Toast.LENGTH_SHORT).show();
         build();
+    }
+
+    private String hm(int m) {
+        return String.format(java.util.Locale.CHINA, "%02d:%02d", m / 60, m % 60);
+    }
+
+    private void pickNight(final boolean isStart) {
+        final Store st = Store.get(this);
+        int m = isStart ? st.nightStart() : st.nightEnd();
+        new TimePickerDialog(this, new TimePickerDialog.OnTimeSetListener() {
+            @Override
+            public void onTimeSet(TimePicker view, int hour, int minute) {
+                if (isStart) {
+                    st.setNightStart(hour * 60 + minute);
+                } else {
+                    st.setNightEnd(hour * 60 + minute);
+                }
+                build();
+            }
+        }, m / 60, m % 60, true).show();
     }
 
     private View ruleRow(final VideoRule r) {

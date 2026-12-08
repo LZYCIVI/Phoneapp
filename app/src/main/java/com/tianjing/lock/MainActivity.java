@@ -192,6 +192,10 @@ public class MainActivity extends BaseActivity {
 
     // ---------------- 基础件 ----------------
 
+    private String hm(int m) {
+        return String.format(Locale.CHINA, "%02d:%02d", m / 60, m % 60);
+    }
+
     private LinearLayout card() {
         LinearLayout l = Ui.col(this);
         l.setBackground(Ui.roundStroke(0xFFFFFFFF, Ui.dp(this, 20), Math.max(1, Ui.dp(this, 0.8f)), Ui.LINE));
@@ -579,6 +583,12 @@ public class MainActivity extends BaseActivity {
         }
 
         c.addView(Ui.line(this));
+        String night = st.nightOn()
+                ? "夜间 " + hm(st.nightStart()) + "–" + hm(st.nightEnd()) + "：判定到就直接杀"
+                : "夜间时段：未开启";
+        c.addView(Ui.text(this, night, 11, st.nightOn() ? 0xFFC93030 : Ui.INK3, false));
+
+        c.addView(Ui.line(this));
         LinearLayout cap = Ui.row(this);
         LinearLayout capCol = Ui.col(this);
         capCol.addView(Ui.text(this, "采集模式", 14, Ui.INK, false));
@@ -808,7 +818,7 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权" : "未授权");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.12");
+        kv(c, "版本", "0.13");
 
         final String crash = crashText();
         if (crash.length() > 0) {

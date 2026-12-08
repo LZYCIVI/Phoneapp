@@ -305,6 +305,30 @@ public class Store {
         sp.edit().putInt("vcool", Math.max(0, Math.min(600, v))).apply();
     }
 
+    public boolean nightOn() {
+        return sp.getBoolean("night", false);
+    }
+
+    public void setNightOn(boolean b) {
+        sp.edit().putBoolean("night", b).apply();
+    }
+
+    public int nightStart() {
+        return sp.getInt("nstart", 22 * 60 + 30);
+    }
+
+    public void setNightStart(int m) {
+        sp.edit().putInt("nstart", Math.max(0, Math.min(1439, m))).apply();
+    }
+
+    public int nightEnd() {
+        return sp.getInt("nend", 6 * 60);
+    }
+
+    public void setNightEnd(int m) {
+        sp.edit().putInt("nend", Math.max(0, Math.min(1439, m))).apply();
+    }
+
     public List<VideoRule> videoRules() {        List<VideoRule> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(sp.getString("vrules", "[]"));
