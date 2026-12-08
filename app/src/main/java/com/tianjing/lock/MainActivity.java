@@ -60,13 +60,44 @@ public class MainActivity extends BaseActivity {
         root.addView(navBar());
         setContentView(root);
         applyInsets(root);
+        LockService.setConnListener(new Runnable() {
+            @Override
+            public void run() {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        refresh();
+                    }
+                });
+            }
+        });
         refresh();
     }
+
+    private final Runnable lateRefresh = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFinishing()) {
+                refresh();
+            }
+        }
+    };
 
     @Override
     protected void onResume() {
         super.onResume();
         refresh();
+        if (content != null) {
+            content.removeCallbacks(lateRefresh);
+            content.postDelayed(lateRefresh, 800);
+            content.postDelayed(lateRefresh, 2500);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        LockService.setConnListener(null);
+        super.onDestroy();
     }
 
     // ---------------- 底部导航 ----------------
@@ -136,7 +167,7 @@ public class MainActivity extends BaseActivity {
 
     private void page0(LinearLayout page, long now, Store st) {
         page.addView(header(st));
-        if (st.master() && !serviceOn()) {
+        if (st.master() && !settingOn()) {
             page.addView(banner());
         }
         page.addView(statusCard(now, st));
@@ -324,8 +355,8 @@ public class MainActivity extends BaseActivity {
             accText = "无障碍服务 · 运行中";
             accColor = locked ? 0xFFAFB9D6 : Ui.INK2;
         } else if (enabled) {
-            accText = "设置里开着，但服务没连上 — 不会拦截";
-            accColor = locked ? 0xFFFFB4A8 : Ui.RED;
+            accText = "权限已给，服务正在连接…（一直这样点右边重连）";
+            accColor = locked ? 0xFFFFD9A0 : 0xFFB07A1E;
         } else {
             accText = "无障碍服务 · 未开启，不会拦截";
             accColor = locked ? 0xFFFFB4A8 : Ui.RED;
@@ -336,13 +367,18 @@ public class MainActivity extends BaseActivity {
         r.setLayoutParams(rlp);
         r.addView(Ui.text(this, accText, 12, accColor, false), weight(1));
 
-        TextView go = Ui.ghost(this, running ? "查看" : "去开启");
+        final boolean needRebind = enabled && !running;
+        TextView go = Ui.ghost(this, running ? "查看" : (needRebind ? "重连" : "去开启"));
         if (locked) {
             go.setTextColor(0xFFFFFFFF);
             go.setBackground(Ui.roundStroke(0x22FFFFFF, Ui.dp(this, 10), Math.max(1, Ui.dp(this, 0.8f)), 0x33FFFFFF));
             Ui.touch(go, 0x33FFFFFF);
         }
         go.setOnClickListener(v -> {
+            if (needRebind) {
+                rebindService();
+                return;
+            }
             try {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             } catch (Throwable t) {
@@ -352,6 +388,46 @@ public class MainActivity extends BaseActivity {
         r.addView(go);
         c.addView(r);
         return c;
+    }
+
+    /** 权限已给但服务没起来时，把开关关掉再打开，逼系统重新绑定。 */
+    private void rebindService() {
+        if (!HealReceiver.canWrite(this)) {
+            Toast.makeText(this, "去 设置 → 无障碍 把天境关掉再打开一次", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            android.content.ContentResolver cr = getContentResolver();
+            String cur = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (cur == null) {
+                cur = "";
+            }
+            final String keep = cur;
+            String comp = getPackageName() + "/" + LockService.class.getName();
+            String off = cur.replace(comp, "");
+            if (off.endsWith(":")) {
+                off = off.substring(0, off.length() - 1);
+            }
+            if (off.startsWith(":")) {
+                off = off.substring(1);
+            }
+            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, off);
+            if (content != null) {
+                content.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Settings.Secure.putString(getContentResolver(),
+                                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, keep);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }, 1200);
+            }
+            Toast.makeText(this, "正在重连…", Toast.LENGTH_SHORT).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "重连失败，去设置里手动关再开", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private boolean serviceOn() {
@@ -732,13 +808,52 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权" : "未授权");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.11");
+        kv(c, "版本", "0.12");
+
+        final String crash = crashText();
+        if (crash.length() > 0) {
+            TextView ch = Ui.text(this, "上次崩溃（点复制发我）", 13, Ui.RED, true);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+            clp.topMargin = Ui.dp(this, 12);
+            c.addView(ch, clp);
+            String show = crash.length() > 600 ? crash.substring(0, 600) + "…" : crash;
+            TextView ct = Ui.text(this, show, 11, Ui.INK2, false);
+            LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(-1, -2);
+            ctp.topMargin = Ui.dp(this, 4);
+            c.addView(ct, ctp);
+            TextView cp = Ui.ghost(this, "复制");
+            LinearLayout.LayoutParams cpp = new LinearLayout.LayoutParams(-2, -2);
+            cpp.topMargin = Ui.dp(this, 8);
+            cp.setLayoutParams(cpp);
+            cp.setOnClickListener(v -> {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                            getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", crash));
+                        Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Throwable t) {
+                    Toast.makeText(this, "复制失败", Toast.LENGTH_SHORT).show();
+                }
+            });
+            c.addView(cp);
+        }
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2);
         llp.topMargin = Ui.dp(this, 14);
         c.addView(logT, llp);
         return c;
+    }
+
+    private String crashText() {
+        try {
+            String s = getSharedPreferences("tianjing", MODE_PRIVATE).getString("lastcrash", "");
+            return s == null ? "" : s;
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     private String logs(Store st) {

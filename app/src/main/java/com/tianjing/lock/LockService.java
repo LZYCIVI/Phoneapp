@@ -19,6 +19,18 @@ import java.util.Set;
 public class LockService extends AccessibilityService {
 
     public static LockService inst;
+    private static Runnable connListener;
+
+    public static void setConnListener(Runnable r) {
+        connListener = r;
+    }
+
+    private static void notifyConn() {
+        Runnable r = connListener;
+        if (r != null) {
+            r.run();
+        }
+    }
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private WindowManager wm;
@@ -104,6 +116,7 @@ public class LockService extends AccessibilityService {
         checkGap();
         h.removeCallbacks(tick);
         h.post(tick);
+        notifyConn();
     }
 
     @Override
@@ -166,6 +179,7 @@ public class LockService extends AccessibilityService {
         h.removeCallbacks(tick);
         hide();
         inst = null;
+        notifyConn();
         return super.onUnbind(intent);
     }
 
