@@ -47,10 +47,6 @@ public class ExitInfo {
                 sb.append('\n').append(desc);
             }
             sb.append("\n内存 PSS ").append(best.getPss() / 1024).append(" MB");
-            String sub = subReason(best.getSubReason());
-            if (sub.length() > 0) {
-                sb.append(" · ").append(sub);
-            }
             if (best.getReason() == ApplicationExitInfo.REASON_ANR
                     || best.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE) {
                 String trace = read(best.getTraceInputStream());
@@ -83,31 +79,6 @@ public class ExitInfo {
             return s;
         } catch (Throwable t) {
             return "";
-        }
-    }
-
-    private static String subReason(int r) {
-        switch (r) {
-            case ApplicationExitInfo.SUBREASON_FORCE_STOP:
-                return "被强行停止";
-            case ApplicationExitInfo.SUBREASON_OOM_KILL:
-                return "内存不足被杀";
-            case ApplicationExitInfo.SUBREASON_KILL_BACKGROUND:
-                return "后台被杀";
-            case ApplicationExitInfo.SUBREASON_KILL_ALL_BG_EXCEPT:
-                return "系统清理后台";
-            case ApplicationExitInfo.SUBREASON_REMOVE_TASK:
-                return "任务被划掉";
-            case ApplicationExitInfo.SUBREASON_TOO_MANY_CACHED:
-                return "缓存进程过多";
-            case ApplicationExitInfo.SUBREASON_MEMORY_PRESSURE:
-                return "内存压力";
-            case ApplicationExitInfo.SUBREASON_EXCESSIVE_CPU:
-                return "CPU 占用过高";
-            case ApplicationExitInfo.SUBREASON_PACKAGE_UPDATE:
-                return "应用更新";
-            default:
-                return "";
         }
     }
 
