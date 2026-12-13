@@ -818,7 +818,7 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权" : "未授权");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.13");
+        kv(c, "版本", "0.14");
 
         final String crash = crashText();
         if (crash.length() > 0) {
@@ -848,6 +848,36 @@ public class MainActivity extends BaseActivity {
                 }
             });
             c.addView(cp);
+        }
+
+        final String exit = ExitInfo.last(this);
+        if (exit.length() > 0) {
+            TextView eh = Ui.text(this, "上次进程退出（点复制发我）", 13, Ui.RED, true);
+            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
+            elp.topMargin = Ui.dp(this, 12);
+            c.addView(eh, elp);
+            String show = exit.length() > 700 ? exit.substring(0, 700) + "…" : exit;
+            TextView et = Ui.text(this, show, 11, Ui.INK2, false);
+            LinearLayout.LayoutParams etp = new LinearLayout.LayoutParams(-1, -2);
+            etp.topMargin = Ui.dp(this, 4);
+            c.addView(et, etp);
+            TextView ep = Ui.ghost(this, "复制");
+            LinearLayout.LayoutParams epp = new LinearLayout.LayoutParams(-2, -2);
+            epp.topMargin = Ui.dp(this, 8);
+            ep.setLayoutParams(epp);
+            ep.setOnClickListener(v -> {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                            getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("exit", exit));
+                        Toast.makeText(this, "已复制", Toast.LENGTH_SHORT).show();
+                    }
+                } catch (Throwable t) {
+                    Toast.makeText(this, "复制失败", Toast.LENGTH_SHORT).show();
+                }
+            });
+            c.addView(ep);
         }
 
         TextView logT = Ui.text(this, logs(st), 12, Ui.INK2, false);

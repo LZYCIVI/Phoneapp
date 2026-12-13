@@ -238,6 +238,14 @@ public class VideoActivity extends BaseActivity {
         pm2.leftMargin = Ui.dp(this, 10);
         pr2.addView(preset("快手", "com.smile.gifmaker", ""), pm2);
         c3.addView(pr2);
+
+        LinearLayout pr3 = Ui.row(this);
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(-1, -2);
+        p3.topMargin = Ui.dp(this, 10);
+        pr3.setLayoutParams(p3);
+        pr3.addView(preset("B 站横版视频", "tv.danmaku.bili", "com.bilibili.ship.theseus.detail"),
+                new LinearLayout.LayoutParams(0, -2, 1f));
+        c3.addView(pr3);
         box.addView(c3);
 
         LinearLayout c2 = card();
