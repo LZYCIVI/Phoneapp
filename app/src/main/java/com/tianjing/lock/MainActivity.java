@@ -33,17 +33,20 @@ public class MainActivity extends BaseActivity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         HealReceiver.schedule(this);
-        ShizukuHelper.init(this, new ShizukuHelper.Listener() {
-            @Override
-            public void onShizukuState() {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        refresh();
-                    }
-                });
-            }
-        });
+        try {
+            ShizukuHelper.init(this, new ShizukuHelper.Listener() {
+                @Override
+                public void onShizukuState() {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            refresh();
+                        }
+                    });
+                }
+            });
+        } catch (Throwable ignored) {
+        }
         HardBlock.repairIfNeeded(this);
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
@@ -72,7 +75,18 @@ public class MainActivity extends BaseActivity {
             }
         });
         refresh();
+        content.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (!autoFixed && settingOn() && !serviceOn()) {
+                    autoFixed = true;
+                    rebindService();
+                }
+            }
+        }, 3000);
     }
+
+    private boolean autoFixed;
 
     private final Runnable lateRefresh = new Runnable() {
         @Override
@@ -396,27 +410,50 @@ public class MainActivity extends BaseActivity {
 
     /** 权限已给但服务没起来时，把开关关掉再打开，逼系统重新绑定。 */
     private void rebindService() {
-        if (!HealReceiver.canWrite(this)) {
-            Toast.makeText(this, "去 设置 → 无障碍 把天境关掉再打开一次", Toast.LENGTH_LONG).show();
+        final String comp = getPackageName() + "/" + LockService.class.getName();
+        String cur = "";
+        try {
+            String s = Settings.Secure.getString(getContentResolver(),
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (s != null) {
+                cur = s;
+            }
+        } catch (Throwable ignored) {
+        }
+        if (!cur.contains(comp)) {
+            cur = cur.length() == 0 ? comp : cur + ":" + comp;
+        }
+        final String keep = cur;
+        String off = keep.replace(comp, "");
+        if (off.startsWith(":")) {
+            off = off.substring(1);
+        }
+        if (off.endsWith(":")) {
+            off = off.substring(0, off.length() - 1);
+        }
+        final String offStr = off;
+
+        // 优先走 Shizuku：shell 身份能直接改系统设置，不需要额外授权
+        if (ShizukuHelper.ready()) {
+            ShizukuHelper.exec("settings put secure enabled_accessibility_services '" + offStr + "'");
+            Toast.makeText(this, "正在用 Shizuku 重连…", Toast.LENGTH_SHORT).show();
+            content.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    ShizukuHelper.exec("settings put secure enabled_accessibility_services '" + keep + "'");
+                    ShizukuHelper.exec("settings put secure accessibility_enabled 1");
+                    if (content != null) {
+                        content.postDelayed(lateRefresh, 1200);
+                    }
+                }
+            }, 1200);
             return;
         }
-        try {
-            android.content.ContentResolver cr = getContentResolver();
-            String cur = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-            if (cur == null) {
-                cur = "";
-            }
-            final String keep = cur;
-            String comp = getPackageName() + "/" + LockService.class.getName();
-            String off = cur.replace(comp, "");
-            if (off.endsWith(":")) {
-                off = off.substring(0, off.length() - 1);
-            }
-            if (off.startsWith(":")) {
-                off = off.substring(1);
-            }
-            Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, off);
-            if (content != null) {
+
+        if (HealReceiver.canWrite(this)) {
+            try {
+                Settings.Secure.putString(getContentResolver(),
+                        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, offStr);
                 content.postDelayed(new Runnable() {
                     @Override
                     public void run() {
@@ -427,10 +464,16 @@ public class MainActivity extends BaseActivity {
                         }
                     }
                 }, 1200);
+                Toast.makeText(this, "正在重连…", Toast.LENGTH_SHORT).show();
+                return;
+            } catch (Throwable ignored) {
             }
-            Toast.makeText(this, "正在重连…", Toast.LENGTH_SHORT).show();
-        } catch (Throwable t) {
-            Toast.makeText(this, "重连失败，去设置里手动关再开", Toast.LENGTH_SHORT).show();
+        }
+
+        Toast.makeText(this, "需要你手动关一次：无障碍 → 天境 → 关掉再打开", Toast.LENGTH_LONG).show();
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (Throwable ignored) {
         }
     }
 
@@ -818,7 +861,7 @@ public class MainActivity extends BaseActivity {
         kv(c, "规则数", String.valueOf(st.rules().size()));
         kv(c, "自愈", HealReceiver.canWrite(this) ? "已授权" : "未授权");
         kv(c, "硬拦截", (st.hardMode() ? "开 · " : "关 · ") + ShizukuHelper.statusText(this));
-        kv(c, "版本", "0.14");
+        kv(c, "版本", "0.15");
 
         final String crash = crashText();
         if (crash.length() > 0) {

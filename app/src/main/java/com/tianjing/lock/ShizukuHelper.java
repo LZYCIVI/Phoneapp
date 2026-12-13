@@ -21,13 +21,24 @@ public class ShizukuHelper {
     private static boolean inited;
     private static boolean binding;
 
-    private static final Shizuku.UserServiceArgs ARGS = new Shizuku.UserServiceArgs(
-            new ComponentName("com.tianjing.lock", ShellService.class.getName()))
-            .daemon(false)
-            .processNameSuffix("shell")
-            .debuggable(false)
-            .version(1)
-            .tag("tianjing-shell");
+    private static Shizuku.UserServiceArgs args;
+
+    private static synchronized Shizuku.UserServiceArgs args() {
+        if (args == null) {
+            try {
+                args = new Shizuku.UserServiceArgs(
+                        new ComponentName("com.tianjing.lock", ShellService.class.getName()))
+                        .daemon(false)
+                        .processNameSuffix("shell")
+                        .debuggable(false)
+                        .version(1)
+                        .tag("tianjing-shell");
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return args;
+    }
 
     private static final ServiceConnection CONN = new ServiceConnection() {
         @Override
@@ -115,9 +126,13 @@ public class ShizukuHelper {
         if (!granted() || binding) {
             return;
         }
+        Shizuku.UserServiceArgs a = args();
+        if (a == null) {
+            return;
+        }
         binding = true;
         try {
-            Shizuku.bindUserService(ARGS, CONN);
+            Shizuku.bindUserService(a, CONN);
         } catch (Throwable t) {
             binding = false;
         }

@@ -108,12 +108,27 @@ public class LockService extends AccessibilityService {
     public void onServiceConnected() {
         super.onServiceConnected();
         inst = this;
-        wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        always = AppList.alwaysAllow(this);
-        ShizukuHelper.init(this, null);
-        HealReceiver.schedule(this);
-        HealReceiver.cancelNote(this);
-        checkGap();
+        try {
+            wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+        } catch (Throwable ignored) {
+        }
+        try {
+            always = AppList.alwaysAllow(this);
+        } catch (Throwable ignored) {
+        }
+        try {
+            ShizukuHelper.init(this, null);
+        } catch (Throwable ignored) {
+        }
+        try {
+            HealReceiver.schedule(this);
+            HealReceiver.cancelNote(this);
+        } catch (Throwable ignored) {
+        }
+        try {
+            checkGap();
+        } catch (Throwable ignored) {
+        }
         h.removeCallbacks(tick);
         h.post(tick);
         notifyConn();
