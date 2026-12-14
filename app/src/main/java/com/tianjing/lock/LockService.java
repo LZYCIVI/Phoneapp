@@ -48,6 +48,10 @@ public class LockService extends AccessibilityService {
     private VideoRule vhit;
     private long vSince;
     private long vCool;
+    private VideoRule lastHitRule;
+    private long lastHitAt;
+    private long lastFireId;
+    private long lastFireAt;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -317,10 +321,14 @@ public class LockService extends AccessibilityService {
         }
         Store st = Store.get(this);
         VideoRule hit = null;
+        VideoRule pkgRule = null;
         List<VideoRule> rules = st.videoRules();
         for (VideoRule r : rules) {
             if (!r.enabled || !r.pkg.equals(pkg)) {
                 continue;
+            }
+            if (pkgRule == null) {
+                pkgRule = r;
             }
             if (r.cls.length() > 0 && (cls == null || !cls.contains(r.cls))) {
                 continue;
@@ -332,37 +340,40 @@ public class LockService extends AccessibilityService {
             break;
         }
         long now = System.currentTimeMillis();
+
+        if (hit != null) {
+            lastHitRule = hit;
+            lastHitAt = now;
+        } else if (pkgRule != null && lastHitRule != null
+                && lastHitRule.pkg.equals(pkg) && now - lastHitAt < 10000) {
+            // 页面里窗口类名会来回跳（视频页 ↔ FrameLayout），10 秒内沿用上一次的判定
+            hit = lastHitRule;
+        }
+
         if (hit == null) {
             vhit = null;
             vSince = 0;
             return;
         }
-        // 夜间时段：判定到就直接杀，不看阈值
-        if (Schedule.nightNow(this, now)) {
-            if (now - vCool < 3000) {
-                return;
-            }
-            vhit = hit;
-            vSince = now;
-            vCool = now;
-            fire(hit);
-            return;
-        }
         if (vhit == null || vhit.id != hit.id) {
             vhit = hit;
             vSince = now;
-            if (hit.threshold > 0) {
-                return;
-            }
-        } else if (hit.threshold > 0 && now - vSince < hit.threshold * 1000L) {
+        }
+
+        // 夜间，或者刚刚被踢过（2 分钟内再次进来）：立即执行，不看阈值
+        boolean instant = Schedule.nightNow(this, now)
+                || (lastFireId == hit.id && now - lastFireAt < 120000L);
+        if (!instant && hit.threshold > 0 && now - vSince < hit.threshold * 1000L) {
             return;
         }
-        long cool = Math.max(3000L, Store.get(this).videoCool() * 1000L);
+        long cool = Math.max(3000L, st.videoCool() * 1000L);
         if (now - vCool < cool) {
             return;
         }
         vCool = now;
         vSince = now;
+        lastFireAt = now;
+        lastFireId = hit.id;
         fire(hit);
     }
 
