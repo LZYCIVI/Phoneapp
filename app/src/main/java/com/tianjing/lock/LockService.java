@@ -314,6 +314,18 @@ public class LockService extends AccessibilityService {
         }
     }
 
+    /** 控件、弹窗这类临时窗口：不代表「换了个页面」，可以沿用上一次判定。 */
+    private static boolean isTransient(String cls) {
+        if (cls == null || cls.length() == 0) {
+            return true;
+        }
+        return cls.startsWith("android.widget.")
+                || cls.startsWith("android.view.")
+                || cls.startsWith("androidx.")
+                || cls.startsWith("android.inputmethodservice.")
+                || cls.equals("android");
+    }
+
     /** 判断当前是不是在「刷视频」，连续超过阈值就执行动作。 */
     private void checkVideo(String pkg, String cls) {
         if (pkg == null || pkg.length() == 0) {
@@ -345,8 +357,9 @@ public class LockService extends AccessibilityService {
             lastHitRule = hit;
             lastHitAt = now;
         } else if (pkgRule != null && lastHitRule != null
-                && lastHitRule.pkg.equals(pkg) && now - lastHitAt < 10000) {
-            // 页面里窗口类名会来回跳（视频页 ↔ FrameLayout），10 秒内沿用上一次的判定
+                && lastHitRule.pkg.equals(pkg) && now - lastHitAt < 8000
+                && isTransient(cls)) {
+            // 只有控件/弹窗这类临时窗口才沿用上一次判定；真页面（Activity）不匹配就立刻清零
             hit = lastHitRule;
         }
 
@@ -377,12 +390,22 @@ public class LockService extends AccessibilityService {
         fire(hit);
     }
 
-    private void fire(VideoRule r) {
+    private void fire(final VideoRule r) {
         Store.get(this).addLog("VIDEO", r.threshold);
         boolean killed = false;
         if (ShizukuHelper.ready()) {
-            ShizukuHelper.exec("am force-stop " + r.pkg);
             killed = true;
+            final String pkg = r.pkg;
+            // 强制停止放到后台线程：主线程不等它，立刻退回桌面，体感才是「秒退」
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        ShizukuHelper.exec("am force-stop " + pkg);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }).start();
         }
         performGlobalAction(GLOBAL_ACTION_HOME);
         try {
